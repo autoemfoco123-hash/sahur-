@@ -559,6 +559,8 @@ func _process(delta: float) -> void:
 			lines.append("ping %d ms%s" % [Net.ping_ms, (" · " + pth) if pth != "" else ""])
 		elif Net.is_server() and pth != "":
 			lines.append("online · " + pth)
+		if Net.continues_left >= 0 and Net.round_ids().size() > 1:
+			lines.append("team: %d more time%s back at the door" % [Net.continues_left, "" if Net.continues_left == 1 else "s"] if Net.continues_left > 0 else "team: no more second chances")
 		for pid in Net.round_ids():
 			var p = Net.players[pid]
 			var si = int(clamp(int(p.get("sector", 0)), 0, Game.LEVELS.size() - 1))

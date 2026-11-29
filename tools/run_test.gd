@@ -69,6 +69,15 @@ func _event(act: String) -> void:
 	print("event ", n, " ", act, " world=", w != null)
 	if act.begins_with("shot:"):
 		_shot(act.substr(5))
+	elif act == "hostbox":
+		var stack = [root]
+		while not stack.empty():
+			var n = stack.pop_back()
+			if n.has_method("_do_host") and n.has_method("_show"):
+				n._show("host")
+				print("host box shown")
+				break
+			stack += n.get_children()
 	elif act == "hostmenu":
 		var m = root.get_tree().current_scene
 		for n in [m] + m.get_children():

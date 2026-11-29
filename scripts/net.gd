@@ -17,6 +17,12 @@ const ENEMY_HZ = 20.0
 # a peer is only given up on after this long without an answer (a slow load, a phone that
 # paused, a relay that blinked must not throw anyone out); a clean quit is still seen at once
 const PEER_TIMEOUT = [64, 20000, 60000]
+# checkpoints: every sector's door. One operative down comes back in at the door of the deepest
+# sector after a while (LevelBase.revive_after), as long as anybody still stands. The whole team
+# down: hush sends everybody back to that door (the sector starts over, points go back to what
+# they were there) - as often as it takes for one operative alone, TEAM_CONTINUES times for a
+# team; after that the round is over.
+const TEAM_CONTINUES = 2
 const COLORS = [Color(1.0, 0.78, 0.25), Color(0.35, 0.8, 1.0), Color(1.0, 0.45, 0.4), Color(0.55, 1.0, 0.5),
 	Color(0.85, 0.6, 1.0), Color(1.0, 0.65, 0.85), Color(0.92, 0.92, 0.92), Color(0.4, 1.0, 0.85)]
 
@@ -55,6 +61,13 @@ var _send_t = 0.0
 var _enemy_t = 0.0
 var _end_t = -1.0
 var ping_ms = -1                  # client: round trip to the host
+var continues_left = -1           # team wipes hush can still undo this run (-1: no limit)
+var pending_note = ""             # shown once the world is up (why we are back at a door)
+var _cp_points = {}               # id -> points when the team got to the current door
+var _dead_since = {}
+var _revive_poll = 1.0
+var _cont_t = -1.0
+var _run_level = "0"              # where this run began (a lost run starts there again)
 var _ping_t = 0.0
 
 
@@ -376,9 +389,14 @@ func _begin_countdown() -> void:
 	_countdown(counting)
 
 
-func _start_round() -> void:
+## A round: from the lobby (cont = false), or the team back at a door after a wipe (cont: the
+## same map, points as they were when the team got to that door).
+func _start_round(cont := false, note := "") -> void:
 	randomize()
-	round_seed = seed_override if seed_override >= 0 else randi() % 2000000000
+	if not cont:
+		round_seed = seed_override if seed_override >= 0 else randi() % 2000000000
+		continues_left = -1 if players.size() <= 1 else TEAM_CONTINUES
+		_run_level = level_id
 	wave = int(max(0, Game.LEVELS.find(level_id)))
 	for id in players:
 		players[id].sector = wave
@@ -386,15 +404,27 @@ func _start_round() -> void:
 		players[id].escaped = false
 		players[id].in_game = true
 		players[id].ready = false
-		players[id].photo = 0
-		players[id].photo_of = ""
-		players[id].points = 0
-		players[id].photo_best = {}
+		if not cont:
+			players[id].photo = 0
+			players[id].photo_of = ""
+			players[id].points = 0
+			players[id].photo_best = {}
+		else:
+			players[id].points = int(_cp_points.get(id, players[id].get("points", 0)))
+	_checkpoint_points()
+	_dead_since = {}
 	state = PLAYING
 	_end_t = -1.0
-	_log("round start · %s · seed %d · %d operatives" % [level_name(), round_seed, players.size()])
-	rpc("_round_start", round_seed, players, level_id)
-	_round_start(round_seed, players, level_id)
+	_cont_t = -1.0
+	_log("round %s · %s · seed %d · %d operatives" % ["back at the door" if cont else "start", level_name(), round_seed, players.size()])
+	rpc("_round_start", round_seed, players, level_id, note, continues_left)
+	_round_start(round_seed, players, level_id, note, continues_left)
+
+
+func _checkpoint_points() -> void:
+	_cp_points = {}
+	for id in players:
+		_cp_points[id] = int(players[id].get("points", 0))
 
 
 # ------------------------------------------------------------------ lobby (client side)
@@ -431,10 +461,12 @@ remote func _countdown(n: int) -> void:
 		Audio.play("ui_click", -4.0, 1.0 + (COUNTDOWN - n) * 0.06)
 
 
-remote func _round_start(seed_: int, p: Dictionary, lvl := "0") -> void:
+remote func _round_start(seed_: int, p: Dictionary, lvl := "0", note := "", cont_left := -1) -> void:
 	players = p
 	round_seed = seed_
 	level_id = lvl
+	pending_note = note
+	continues_left = cont_left
 	counting = -1
 	state = PLAYING
 	emit_signal("countdown", 0)
@@ -532,6 +564,7 @@ func advance_to(id: int, to: int) -> void:
 	if to > wave:
 		# a new wave: the sector wakes up, and hush sends the dead back in
 		wave = to
+		_checkpoint_points()
 		event("wave", [to])
 		for pid in round_ids():
 			if not players[pid].alive and not players[pid].escaped:
@@ -627,6 +660,33 @@ func catch(id: int, msg: String, killer := "tung", enemy_idx := -1) -> void:
 		event("died", [id, msg, killer, enemy_idx])
 
 
+## Server: an operative who has been down a while comes back in at the door of the deepest
+## sector, if anybody is still standing (otherwise _check_round_end decides).
+func _revive_step(delta: float) -> void:
+	_revive_poll -= delta
+	if _revive_poll > 0.0:
+		return
+	_revive_poll = 1.0
+	var standing = false
+	for id in players:
+		var p = players[id]
+		standing = standing or (p.in_game and p.alive and not p.escaped)
+	var lv = world.levels[int(clamp(wave, 0, world.levels.size() - 1))] if not world.levels.empty() else null
+	var after = float(lv.revive_after) if lv else 25.0
+	var now = OS.get_ticks_msec() / 1000.0
+	for id in round_ids():
+		var p = players[id]
+		if p.alive or p.escaped:
+			_dead_since.erase(id)
+			continue
+		if not _dead_since.has(id):
+			_dead_since[id] = now
+		elif standing and now - _dead_since[id] >= after:
+			_dead_since.erase(id)
+			_log("%s back in at the door of sector %d" % [p.name, wave])
+			event("revived", [id, wave])
+
+
 func _check_round_end() -> void:
 	if not is_server() or state != PLAYING:
 		return
@@ -636,11 +696,23 @@ func _check_round_end() -> void:
 			return
 	if world and world.has_method("round_hold") and world.round_hold():
 		return            # the sector sends everybody back in (the boss fight)
+	var anyone_out = false
+	for id in players:
+		anyone_out = anyone_out or (players[id].in_game and players[id].escaped)
+	if not anyone_out and continues_left != 0:
+		# nobody made it, but hush has another team: back to the door of the deepest sector
+		if _cont_t < 0.0:
+			if continues_left > 0:
+				continues_left -= 1
+			_cont_t = 9.0
+			event("team_down", [wave, continues_left])
+		return
 	if _end_t < 0.0:
 		_end_t = 5.0
 
 
 func _end_round() -> void:
+	level_id = _run_level      # the next round from the lobby starts where this run began
 	var res = []
 	var anyone_out = false
 	for id in round_ids():
@@ -709,6 +781,16 @@ func _physics_process(delta: float) -> void:
 			if _end_t <= 0.0:
 				_end_t = -1.0
 				_end_round()
+		if _cont_t > 0.0:
+			_cont_t -= delta
+			if _cont_t <= 0.0:
+				_cont_t = -1.0
+				level_id = Game.LEVELS[int(clamp(wave, 0, Game.LEVELS.size() - 1))]
+				var t = Game.INFO.get(level_id, {}).get("title", "")
+				var note = "hush sent you back to the door of %s." % t if players.size() <= 1 else ("hush sent the team back to the door of %s.   %s" % [t, "last chance." if continues_left == 0 else "%d more time%s." % [continues_left, "" if continues_left == 1 else "s"]])
+				_start_round(true, note)
+		if state == PLAYING and world:
+			_revive_step(delta)
 		if state == PLAYING and world:
 			_enemy_t -= delta
 			if _enemy_t <= 0.0:

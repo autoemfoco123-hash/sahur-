@@ -146,6 +146,10 @@ func _build_ui() -> void:
 	host_name = _field(Game.settings.get("name", ""), "operative")
 	host_box.add_child(host_name)
 	host_box.add_child(UI.button("open the lobby", self, "_do_host"))
+	# a run you did not finish can be picked up at the deepest door it got to
+	if Game.checkpoint > 0 and Game.checkpoint < Game.LEVELS.size():
+		var cp = Game.INFO.get(Game.LEVELS[Game.checkpoint], {})
+		host_box.add_child(UI.button("continue from %s · %s" % [cp.get("title", ""), cp.get("name", "")], self, "_do_host", [true], 18))
 	host_box.add_child(UI.label("you get a room code: give it to your friends.\nthey type it in \"join a game\", from anywhere, any network.\non the same wi-fi they also see your game in their list.", 13, UI.FAINT))
 	host_box.add_child(UI.button("‹ back", self, "_show", ["main"], 18))
 	# --- join
@@ -289,8 +293,9 @@ func _save_name(n: String) -> void:
 	Game.set_setting("name", n.strip_edges().to_lower())
 
 
-func _do_host() -> void:
+func _do_host(from_checkpoint := false) -> void:
 	_save_name(host_name.text)
+	Net.level_id = Game.LEVELS[Game.checkpoint] if from_checkpoint and Game.checkpoint < Game.LEVELS.size() else "0"
 	if Net.host(host_name.text):
 		_show("lobby")
 
@@ -368,6 +373,8 @@ func _on_countdown(n: int) -> void:
 func _lobby_info() -> void:
 	if Net.is_server():
 		lobby_info.text = ("your ip: %s  ·  udp %d  ·  %d/%d operatives" % [", ".join(PoolStringArray(Net.local_ips())), Net.PORT, Net.players.size(), Net.MAX_PLAYERS]).to_lower()
+		if Net.level_id != "0":
+			lobby_info.text += "  ·  starts at " + Net.level_name()
 	else:
 		var conn = ""
 		if Net.ping_ms >= 0:

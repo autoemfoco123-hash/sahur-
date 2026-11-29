@@ -27,6 +27,7 @@ var current_level = "0"
 var brain_cells = 100.0
 var level_start_cells = 100.0
 var furthest = 0
+var checkpoint = 0          # the deepest sector door reached in an unfinished run (0: none)
 var forced_seed = -1
 var cache = {}   # shared resource cache for the static helper classes
 
@@ -172,14 +173,30 @@ func load_save() -> void:
 	var cf = ConfigFile.new()
 	if cf.load(SAVE_PATH) == OK:
 		furthest = cf.get_value("save", "furthest", 0)
+		checkpoint = int(cf.get_value("save", "checkpoint", 0))
 		brain_cells = cf.get_value("save", "brain_cells", 100.0)
 
 
 func write_save() -> void:
 	var cf = ConfigFile.new()
 	cf.set_value("save", "furthest", furthest)
+	cf.set_value("save", "checkpoint", checkpoint)
 	cf.set_value("save", "brain_cells", level_start_cells)
 	cf.save(SAVE_PATH)
+
+
+## The run got to sector i's door: that is where it can be picked up again.
+func reached(i: int) -> void:
+	if i > checkpoint and i < LEVELS.size():
+		checkpoint = i
+		write_save()
+
+
+## The run is over (somebody got out): nothing left to pick up.
+func clear_checkpoint() -> void:
+	if checkpoint != 0:
+		checkpoint = 0
+		write_save()
 
 
 func has_save() -> bool:

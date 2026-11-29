@@ -168,12 +168,17 @@ func _setup() -> void:
 	level.start_wave()
 	if player:
 		set_view(start_sector)
+		Game.reached(start_sector)
 	if hud:
 		var info: Dictionary = Game.INFO.get(id, {})
 		hud.title_card(info.get("title", ""), info.get("name", ""))
 		get_tree().create_timer(4.5).connect("timeout", self, "_show_goal", [info.get("goal", "")])
 		if not level.boot_goggles:
 			hud.fade(0.0, 2.0)
+		if Net.pending_note != "":
+			# back at a door after the team went down
+			get_tree().create_timer(3.2).connect("timeout", hud, "subtitle", [Net.pending_note, 5.0])
+			Net.pending_note = ""
 
 
 func _show_goal(goal: String) -> void:
@@ -602,9 +607,19 @@ func net_event(type: String, args: Array) -> void:
 				if not dying:
 					var at = avatars[pid].global_transform.origin + Vector3(0, 1.6, 0) if avatars.has(pid) else player.global_transform.origin
 					Audio.play_at("scare_scream_far", at, self, 8.0, 1.0, 120.0)
+		"team_down":
+			# everybody is down: hush sends the team back to the door of the deepest sector
+			if hud:
+				var t = Game.INFO.get(Game.LEVELS[int(clamp(int(args[0]), 0, levels.size() - 1))], {}).get("title", "")
+				var solo = Net.round_ids().size() <= 1
+				var txt = ("back to the door of %s…" % t) if solo else ("everybody is down.   back to the door of %s…" % t)
+				hud.subtitle(txt, 8.0)
+				if my_out:
+					hud.set_spectate(txt)
 		"escaped":
 			var pid: int = args[0]
 			if pid == me and player:
+				Game.clear_checkpoint()
 				complete()
 			else:
 				if avatars.has(pid):
@@ -893,6 +908,7 @@ func drop_into(s: int) -> void:
 	if player == null or my_out or s < 0 or s >= levels.size():
 		return
 	my_sector = s
+	Game.reached(s)
 	for lv in levels:
 		if lv.has_method("left_void"):
 			lv.left_void()
@@ -923,6 +939,7 @@ func drop_into(s: int) -> void:
 ## You walked through a door into sector s.
 func _arrive(s: int) -> void:
 	my_sector = s
+	Game.reached(s)
 	if Net.active():
 		Net.request("advance", [s - 1])
 	elif not levels[s].wave_started:
@@ -1387,7 +1404,13 @@ func _death_hint(msg: String) -> void:
 	if round_over:
 		return
 	set_meta("can_skip", true)
-	var more = "the others are still inside." if Net.active() else "click to try again"
+	var more = "click to try again"
+	if Net.active():
+		var standing = false
+		for pid in Net.round_ids():
+			var p = Net.players[pid]
+			standing = standing or (pid != Net.my_id() and p.alive and not p.escaped)
+		more = "the others are still inside.   hush sends you back in at the door soon." if standing else "hush is bringing you back to the door."
 	hud.death_small.text = (msg + "\n\n\n" + more).to_lower()
 
 

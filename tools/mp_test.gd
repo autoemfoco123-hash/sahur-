@@ -266,6 +266,13 @@ func _event(act: String) -> void:
 	elif act.begins_with("stall"):
 		# the main thread stops dead (a slow load, a hitch): nothing is polled meanwhile
 		OS.delay_msec(int(act.substr(5)))
+	elif act == "cp":
+		var me = net.my_id()
+		var ps = ""
+		for pid in net.players:
+			var p = net.players[pid]
+			ps += "%s:%s:%dpts " % [p.name, "out" if p.escaped else ("rot" if not p.alive else "in"), int(p.get("points", 0))]
+		print("[", pname, "] cp state=%d continues=%d my_sector=%d dying=%s out=%s checkpoint=%d %s" % [net.state, net.continues_left, w.my_sector, str(w.dying), str(w.my_out), root.get_node("Game").checkpoint, ps])
 	elif act == "killdirect":
 		# the direct path dies (a router changes its mind): the relay has to carry on
 		var r = net.room

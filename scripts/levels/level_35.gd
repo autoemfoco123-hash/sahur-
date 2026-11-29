@@ -105,6 +105,7 @@ func build() -> void:
 	chalk = Color(0.92, 0.92, 0.92, 0.95)
 	drain_rate = 0.0
 	view_far = 110.0
+	revive_after = REVIVE_AFTER
 	exit_z = origin.z + 6.5 * TILE
 	make_nav(Vector2(0, 0), extent, 2.0)
 	_layout_tiles()
@@ -521,7 +522,6 @@ func _server_step(delta: float) -> void:
 			_next_attack = 3.0
 	if fight != 2:
 		return
-	_revives(delta)
 	if not shield:
 		shield_left -= delta
 		if shield_left <= 0.0:
@@ -631,27 +631,6 @@ func _floor_spot(p: Vector3) -> Vector3:
 
 func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
-
-
-## Server: the fallen come back in after a while, as long as somebody is still standing.
-func _revives(delta: float) -> void:
-	if not Net.active():
-		return
-	_revive_t -= delta
-	if _revive_t > 0.0:
-		return
-	_revive_t = 1.0
-	var anyone = not world.targets(index).empty()
-	for pid in Net.round_ids():
-		var p = Net.players[pid]
-		if p.alive or p.escaped or int(p.get("sector", 0)) != index:
-			_dead_since.erase(pid)
-			continue
-		if not _dead_since.has(pid):
-			_dead_since[pid] = _clock
-		elif anyone and _clock - _dead_since[pid] >= REVIVE_AFTER:
-			_dead_since.erase(pid)
-			Net.event("revived", [pid, index])
 
 
 ## Server (Net._check_round_end): everybody is down. While it lives, hush sends the whole team
