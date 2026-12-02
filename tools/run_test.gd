@@ -7,6 +7,72 @@ var frames := 200
 var scene := "res://scenes/world.tscn"
 var out := ""
 var events := {}
+var auto4 := ""          # sector 4 autopilot: shots go to this folder
+var _a4_gone := 0
+var _a4_stage := -9
+var _a4_shot := -1
+var _a4_reinf := -1
+
+
+## Sector 4 autopilot: does each crew member's job as soon as it is given (the keys asleep).
+func _auto4() -> void:
+	var w = root.find_node("World", true, false)
+	if w == null or w.player == null or w.levels.size() <= w.my_sector:
+		return
+	var lv = w.levels[w.my_sector]
+	if not lv.has_method("_deck") or w.dying or w.completing:
+		return
+	if not "keys4" in OS.get_cmdline_args():
+		for k in lv.keys:
+			k.dormant = 1e9
+	if _a4_shot > 0 and n >= _a4_shot:
+		_a4_shot = -1
+		_shot("%s/a4_%04d.png" % [auto4, n])
+	var gone = 0
+	for c in lv.crew:
+		gone += 1 if c.gone else 0
+	if gone != _a4_gone:
+		_a4_gone = gone
+		print("a4 %d: crew gone %d" % [n, gone])
+		# look at where they stood
+		var c = lv.crew[gone]
+		var at = lv._deck(Vector2(lv.CREW[gone][2].x, lv.CREW[gone][2].y))
+		w.player.global_transform.origin = at + Vector3(3.0, 0.4, 3.0)
+		var to = at - w.player.global_transform.origin
+		w.player.set_look(atan2(-to.x, -to.z), -0.35)
+		_a4_shot = n + 20
+		return
+	if lv._reinf != _a4_reinf:
+		_a4_reinf = lv._reinf
+		print("a4 %d: retries left %d" % [n, lv._reinf])
+	if lv.stage != _a4_stage:
+		_a4_stage = lv.stage
+		print("a4 %d: stage %d  missions %d  where %s" % [n, lv.stage, lv.missions.size(), lv._where])
+		_a4_shot = n + 25
+	if lv._where == "room":
+		if lv._brief_t > 6.0 or lv._brief_t < -1.0:
+			w.player.global_transform.origin = lv._plate_pos() + Vector3(0, 0.2, 0)
+		return
+	match lv.stage:
+		1:
+			w.player.global_transform.origin = lv._deck(Vector2(19, -22.5), 0.4)
+			w.player.set_look(0.0, -0.2)
+			for i in 3:
+				lv._use_relay(i)
+		2:
+			w.player.global_transform.origin = lv._deck(Vector2(-16.5, 15.0), 0.4)
+			w.player.set_look(deg2rad(-90.0), -0.2)
+		3:
+			var i = w.enemies.find(lv.keys[0])
+			w.photo_scored(1, "keys", 82, i)
+		4:
+			w.player.global_transform.origin = lv._deck(Vector2(23.4, 23.4), 0.4)
+			lv._use_case()
+		5:
+			if w.player.global_transform.origin.distance_to(lv._deck(Vector2(11, 7), 0.4)) > 1.0:
+				w.player.global_transform.origin = lv._deck(Vector2(11, 7), 0.4)
+			var to = lv.crew[0].global_transform.origin - w.player.global_transform.origin
+			w.player.set_look(atan2(-to.x, -to.z), -0.1)
 
 
 func _initialize() -> void:
@@ -17,6 +83,8 @@ func _initialize() -> void:
 			scene = a.split("=")[1]
 		elif a == "menu":
 			scene = "res://scenes/menu.tscn"
+		elif a.begins_with("auto4="):
+			auto4 = a.substr(6)
 		elif a.begins_with("out="):
 			out = a.split("=")[1]
 		elif a.begins_with("at="):
@@ -51,6 +119,8 @@ func _idle(_d: float) -> bool:
 			" draws ", Performance.get_monitor(Performance.RENDER_DRAW_CALLS_IN_FRAME),
 			" verts ", Performance.get_monitor(Performance.RENDER_VERTICES_IN_FRAME),
 			" objs ", Performance.get_monitor(Performance.RENDER_OBJECTS_IN_FRAME))
+	if auto4 != "" and n % 15 == 0:
+		_auto4()
 	if events.has(n):
 		_event(events[n])
 	if n == frames and out != "":
@@ -69,6 +139,47 @@ func _event(act: String) -> void:
 	print("event ", n, " ", act, " world=", w != null)
 	if act.begins_with("shot:"):
 		_shot(act.substr(5))
+	elif act == "j4st":
+		# sector 4: the story so far
+		var lv = w.levels[w.my_sector]
+		var ms = PoolStringArray()
+		for m in lv.missions:
+			ms.append("%s=%s%s" % [m.id, str(m.progress), "+" if m.done else ""])
+		var cs = PoolStringArray()
+		for c in lv.crew:
+			cs.append("%s%s" % [c.crew_name.split(" ")[0], "(gone)" if c.gone else ""])
+		var awake = 0
+		for k in lv.keys:
+			awake += 1 if k.dormant <= 100.0 else 0
+		print("j4 stage=%d where=%s missions=[%s] crew=[%s] keys_awake=%d reinf=%d pos=%s brief=%.1f cells=%.0f dying=%s" % [lv.stage, lv._where, ms.join(" "), cs.join(" "), awake, lv._reinf, str((w.player.global_transform.origin - lv._deck(Vector2.ZERO)).round()), lv._brief_t, root.get_node("Game").brain_cells, str(w.dying)])
+	elif act == "j4exit":
+		# 1.6 m in front of this sector's exit door, facing it
+		var d = w.doors[w.my_sector]
+		w.player.global_transform.origin = d.global_transform.origin + Vector3(-1.6, 0.2, 0)
+		w.player.velocity = Vector3.ZERO
+		w.player.set_look(deg2rad(-90.0), 0.0)
+	elif act == "j4plate":
+		var lv = w.levels[w.my_sector]
+		w.player.global_transform.origin = lv._plate_pos() + Vector3(0, 0.2, 0)
+		w.player.velocity = Vector3.ZERO
+	elif act.begins_with("j4deck"):
+		# j4deck<x>_<z>[_<yaw deg>]: stand on the deck, relative to its middle
+		var lv = w.levels[w.my_sector]
+		var xz = act.substr(6).split("_")
+		w.player.global_transform.origin = lv._deck(Vector2(float(xz[0]), float(xz[1])), 0.4)
+		w.player.velocity = Vector3.ZERO
+		if xz.size() > 2:
+			w.player.set_look(deg2rad(float(xz[2])), deg2rad(float(xz[3])) if xz.size() > 3 else 0.0)
+	elif act.begins_with("j4relay"):
+		w.levels[w.my_sector]._use_relay(int(act.substr(7)))
+	elif act == "j4case":
+		w.levels[w.my_sector]._use_case()
+	elif act == "j4keysleep":
+		for k in w.levels[w.my_sector].keys:
+			k.dormant = 1e9
+	elif act == "j4fall":
+		var lv = w.levels[w.my_sector]
+		w.player.global_transform.origin = lv._deck(Vector2(31, 23), 0.4)
 	elif act == "hostbox":
 		var stack = [root]
 		while not stack.empty():

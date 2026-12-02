@@ -113,6 +113,8 @@ func _process(delta: float) -> void:
 	# next one takes (states come 30 times a second)
 	var age = min((OS.get_ticks_msec() - _last_rx) / 1000.0 + 0.03, 0.18)
 	var k = clamp(delta * 16.0, 0.0, 1.0)
+	if translation.distance_to(_target) > 25.0:
+		translation = _target             # teleported (sector 4's plate): no flying across
 	translation = translation.linear_interpolate(_target + _vel * age, k)
 	yaw = lerp_angle(yaw, _tyaw, k)
 	pitch = lerp(pitch, _tpitch, k)

@@ -32,6 +32,7 @@ var aggro = 0.0
 var pinned = false          # held where it is (no gravity, no moving), still animated
 var floats = false          # drifts at hover_y (world y), no gravity, nothing under it needed
 var hover_y = 0.0
+var reach_y = 1e9          # only goes after operatives within this height of it
 var kill_t = -1.0           # seconds into the kill animation (-1: not killing)
 var kill_at = Vector3.ZERO  # where the victim stands
 var kill_hit = 0.42         # when the blow lands (the body flies then)
@@ -302,12 +303,14 @@ func target_pos() -> Vector3:
 	for want_id in [hunt_id, chase_id]:
 		if want_id >= 0:
 			var t = world.target_by_id(want_id, sector)
-			if t != null:
+			if t != null and abs(t.pos.y - global_transform.origin.y) <= reach_y:
 				return t.pos
 	var best = 1e9
 	var at = global_transform.origin
 	for t in world.targets(sector):
 		var d = _flat(t.pos, global_transform.origin)
+		if abs(t.pos.y - at.y) > reach_y:
+			continue
 		if d < best:
 			best = d
 			at = t.pos

@@ -15,6 +15,9 @@ var t0 := 0
 var secs := 60.0
 var fired := {}
 var room_code := ""
+var auto4 := false       # sector 4 autopilot (action "a4")
+var _a4_stage := -9
+var _a4_gone := 0
 
 
 func _initialize() -> void:
@@ -86,11 +89,55 @@ func _idle(_d: float) -> bool:
 		Input.action_press("move_forward")
 		if walk_t == 0:
 			Input.action_release("move_forward")
+	if auto4 and n % 20 == 0:
+		_auto4()
 	for et in events:
 		if t >= et and not fired.has(et):
 			fired[et] = true
 			_event(events[et])
 	return t > secs
+
+
+## Sector 4 autopilot: up through the plate, then each crew member's job as soon as it is given.
+func _auto4() -> void:
+	var w = _net().world
+	if w == null or w.player == null or w.my_out or w.dying or w.completing:
+		return
+	var lv = w.levels[w.my_sector]
+	if not lv.has_method("_deck"):
+		return
+	var gone = 0
+	for c in lv.crew:
+		gone += 1 if c.gone else 0
+	if lv.stage != _a4_stage or gone != _a4_gone:
+		_a4_stage = lv.stage
+		_a4_gone = gone
+		print("[", pname, "] a4 stage ", lv.stage, " missions ", lv.missions.size(), " crew_gone ", gone, " where ", lv._where)
+	if lv._where == "room":
+		if lv._brief_t > 4.0 or lv._brief_t < -1.0:
+			w.player.global_transform.origin = lv._plate_pos() + Vector3(0, 0.2, 0)
+		return
+	var lead = pname == "alpha"
+	match lv.stage:
+		1:
+			if lead:
+				w.player.global_transform.origin = lv._deck(Vector2(19, -22.5), 0.4)
+				for i in 3:
+					lv._use_relay(i)
+		2:
+			if lead:
+				w.player.global_transform.origin = lv._deck(Vector2(-16.5, 15.0), 0.4)
+		3:
+			if not lead:
+				_net().request("photo", ["keys", 77, w.enemies.find(lv.keys[0])])
+		4:
+			if lead:
+				w.player.global_transform.origin = lv._deck(Vector2(23.4, 23.4), 0.4)
+				lv._use_case()
+		5:
+			var at = lv._deck(Vector2(11, 7) if lead else Vector2(12.5, 6), 0.4)
+			if w.player.global_transform.origin.distance_to(at) > 1.0:
+				w.player.global_transform.origin = at
 
 
 func _alive(net) -> String:
@@ -126,6 +173,19 @@ func _event(act: String) -> void:
 			w.player.global_transform.origin -= to.normalized() * 2.2
 			to = best.global_transform.origin - w.player.global_transform.origin
 			w.player.set_look(atan2(-to.x, -to.z), -0.05)
+	elif act == "a4":
+		auto4 = true
+	elif act == "a4off":
+		auto4 = false
+	elif act == "j4st":
+		var lv = w.levels[w.my_sector]
+		var ms = PoolStringArray()
+		for m in lv.missions:
+			ms.append("%s=%s%s" % [m.id, str(m.progress), "+" if m.done else ""])
+		var cs = PoolStringArray()
+		for c in lv.crew:
+			cs.append("%s%s@%s" % [c.crew_name.split(" ")[0], "(gone)" if c.gone else "", str((c.global_transform.origin - lv._deck(Vector2.ZERO)).round())])
+		print("[", pname, "] j4 stage=", lv.stage, " where=", lv._where, " missions=[", ms.join(" "), "] crew=[", cs.join(" "), "] pos=", (w.player.global_transform.origin - lv._deck(Vector2.ZERO)).round(), " alive=", _alive(_net()))
 	elif act == "shout":
 		w.player.emit_signal("shouted")
 	elif act == "walk":
