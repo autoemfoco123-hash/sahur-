@@ -201,18 +201,13 @@ func _build_hall() -> void:
 		if n is DirectionalLight and n.visible:
 			n.visible = false
 			_hidden.append([n, "visible"])
-	# every interface layer of the run off, except the goggles' filter (it is the picture now)
-	var post_layer = null
+	# every interface layer of the run out of sight, except the goggles' filter (it is the
+	# picture now). Moved off screen rather than hidden, so nothing the run still shows (a radio
+	# line, the boss's tape overlay) can come back over the hall; checked again while it plays.
 	if _world.post:
-		post_layer = _world.post
 		_post_base = float(_world.post.get_shader_param("intensity"))
 		_world.post.set_shader_param("vhs", 0.0)
-	for n in _all(get_tree().root):
-		if n is CanvasLayer and n != self:
-			for c in n.get_children():
-				if c is Control and c.visible and not (c is ColorRect and c.material == post_layer):
-					c.visible = false
-					_hidden.append([c, "visible"])
+	_hide_layers()
 	var wall = _mat("res://textures/wallpaper.png", 0.8, Color(1.0, 0.96, 0.78))
 	var carpet = _mat("res://textures/carpet.png", 0.6, Color(0.85, 0.8, 0.62))
 	var ceil_m = _mat("res://textures/ceiling.png", 0.8, Color(0.9, 0.9, 0.86))
@@ -264,6 +259,32 @@ func _build_hall() -> void:
 	_place_camera(0.0)
 
 
+var _moved := {}               # CanvasLayer -> its offset before the hall
+var _layers_t := 0.0
+
+
+func _hide_layers() -> void:
+	var post = _world.post if _world and is_instance_valid(_world) else null
+	var stack = [[get_tree().root, 0]]
+	while not stack.empty():
+		var e = stack.pop_back()
+		var n: Node = e[0]
+		if n is CanvasLayer and n != self and not _moved.has(n):
+			var is_post = false
+			for c in n.get_children():
+				if c is ColorRect and post and c.material == post:
+					is_post = true
+			if not is_post:
+				_moved[n] = n.offset
+				n.offset = Vector2(-100000, -100000)
+		if e[1] < 3:
+			for c in n.get_children():
+				if not (c is Spatial):
+					stack.append([c, e[1] + 1])
+				elif c == _world:
+					stack.append([c, e[1] + 1])
+
+
 func _all(n: Node) -> Array:
 	var out = []
 	for c in n.get_children():
@@ -274,6 +295,10 @@ func _all(n: Node) -> Array:
 
 ## Everything the hall switched off comes back (if it still exists).
 func _restore() -> void:
+	for l in _moved:
+		if is_instance_valid(l):
+			l.offset = _moved[l]
+	_moved = {}
 	for h in _hidden:
 		if is_instance_valid(h[0]):
 			h[0].set(h[1], true)
@@ -510,6 +535,10 @@ func _epilogue() -> void:
 	if _hall and is_instance_valid(_hall):
 		_place_camera(t)
 		_calm_filter()
+		_layers_t -= get_process_delta_time()
+		if _layers_t <= 0.0:
+			_layers_t = 0.5
+			_hide_layers()
 	var secs = int(t)
 	_timecode.text = "03:00:%02d:%02d" % [secs, int(fmod(t, 1.0) * 25.0)]
 	for i in LINES.size():
