@@ -8,6 +8,10 @@ var scene := "res://scenes/world.tscn"
 var out := ""
 var events := {}
 var auto4 := ""          # sector 4 autopilot: shots go to this folder
+var rec := ""            # rec=DIR: frames (every rec_every) + every playing sound, for tools/mix_log.py
+var rec_every := 2
+var _rec_log: File
+var _rec_seen := {}
 var _a4_gone := 0
 var _a4_stage := -9
 var _a4_shot := -1
@@ -108,6 +112,10 @@ func _initialize() -> void:
 			scene = "res://scenes/menu.tscn"
 		elif a.begins_with("auto4="):
 			auto4 = a.substr(6)
+		elif a.begins_with("rec="):
+			rec = a.substr(4)
+		elif a.begins_with("recevery="):
+			rec_every = max(1, int(a.substr(9)))
 		elif a.begins_with("out="):
 			out = a.split("=")[1]
 		elif a.begins_with("at="):
@@ -144,6 +152,16 @@ func _idle(_d: float) -> bool:
 			" objs ", Performance.get_monitor(Performance.RENDER_OBJECTS_IN_FRAME))
 	if auto4 != "" and n % 15 == 0:
 		_auto4()
+	if rec != "" and n > 3:
+		if _rec_log == null:
+			Directory.new().make_dir_recursive(rec)
+			_rec_log = File.new()
+			_rec_log.open(rec + "/audio.jsonl", File.WRITE)
+		_rec_audio()
+		if n % rec_every == 0:
+			var img = root.get_texture().get_data()
+			img.flip_y()
+			img.save_png("%s/f_%05d.png" % [rec, n])
 	if events.has(n):
 		_event(events[n])
 	if n == frames and out != "":
@@ -812,3 +830,49 @@ func _census(nd: Node, counts: Dictionary) -> void:
 		counts["Light " + nd.get_class()] = counts.get("Light " + nd.get_class(), 0) + 1
 	for c in nd.get_children():
 		_census(c, counts)
+
+
+# ------------------------------------------------------------------ recording (rec=DIR)
+func _rec_players(nd: Node, acc: Array) -> void:
+	if nd is AudioStreamPlayer or nd is AudioStreamPlayer3D:
+		acc.append(nd)
+	for c in nd.get_children():
+		_rec_players(c, acc)
+
+
+func _rec_audio() -> void:
+	var au = root.get_node("Audio")
+	var lst = []
+	var cam = au.listener_cam
+	if cam != null and is_instance_valid(cam) and cam.is_inside_tree():
+		var tr = cam.global_transform
+		lst = [tr.origin.x, tr.origin.y, tr.origin.z, tr.basis.x.x, tr.basis.x.y, tr.basis.x.z]
+	var m = AudioServer.get_bus_index("Master")
+	var buses = [AudioServer.is_bus_mute(m), AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")),
+		AudioServer.is_bus_mute(AudioServer.get_bus_index("Amb")), AudioServer.get_bus_volume_db(m)]
+	var fx = [au._dist.drive, au._lp.cutoff_hz, au._reverb.wet, au._reverb.room_size]
+	var rows = []
+	var ps = []
+	_rec_players(root, ps)
+	for p in ps:
+		if not p.playing or p.stream == null:
+			continue
+		var id = p.get_instance_id()
+		var row = {"id": id, "s": p.stream.resource_path, "p": p.pitch_scale, "b": p.bus}
+		if p is AudioStreamPlayer3D:
+			var o = p.global_transform.origin
+			row["k"] = "3d"
+			row["v"] = p.unit_db
+			row["x"] = [o.x, o.y, o.z]
+			row["md"] = p.max_distance
+			row["us"] = p.unit_size
+			row["c"] = p.attenuation_filter_cutoff_hz
+		else:
+			row["k"] = "2d"
+			row["v"] = p.volume_db
+		if not _rec_seen.has(id):
+			_rec_seen[id] = true
+			row["new"] = true
+			row["off"] = p.get_playback_position()
+		rows.append(row)
+	_rec_log.store_line(to_json({"f": n, "L": lst, "B": buses, "fx": fx, "P": rows}))

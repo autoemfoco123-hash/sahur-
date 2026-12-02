@@ -66,10 +66,37 @@ func _setup() -> void:
 		cam.fov = 38.0
 		cam.look_at_from_position(Vector3(2.1, 1.35, -2.1), Vector3(0, 0.95, 0), Vector3.UP)
 
+## clip=DIR: a short reel (walk, slow down, stand, talk on the radio, turn on the spot), frames
+## to DIR/f_NNNNN.png, the camera slowly circling.
+func _clip(dir: String) -> bool:
+	var t = (n - 3) / 30.0
+	var spd = 0.0
+	if t < 4.0:
+		spd = 2.2
+	elif t < 5.5:
+		spd = lerp(2.2, 0.0, (t - 4.0) / 1.5)
+	a.talking = 99.0 if t > 7.5 and t < 11.0 else 0.0
+	if t > 11.5 and t < 13.5:
+		a.rotation.y += 1.4 / 30.0
+	a._animate(1.0 / 30.0, spd)
+	var ang = 0.9 + t * 0.12
+	var c = Vector3(sin(ang) * 3.2, 1.35, cos(ang) * 3.2)
+	cam.fov = 40.0
+	cam.look_at_from_position(c, Vector3(0, 1.0, 0), Vector3.UP)
+	if n >= 3:
+		var img = root.get_texture().get_data()
+		img.flip_y()
+		img.save_png("%s/f_%05d.png" % [dir, n - 3])
+	return t > 15.0
+
+
 func _idle(_d: float) -> bool:
 	n += 1
 	if n == 2:
 		_setup()
+	for x in OS.get_cmdline_args():
+		if x.begins_with("clip=") and n >= 3:
+			return _clip(x.substr(5))
 	if n > 2 and "pose" in OS.get_cmdline_args():
 		# a known pose: left leg +0.6 at the hip, left knee +0.8, right arm +0.8, right elbow +0.8
 		a._j.legL.rotation.x = 0.6

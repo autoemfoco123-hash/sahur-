@@ -160,13 +160,9 @@ func _play(sname: String, vol_db := 0.0, pitch := 1.0) -> void:
 
 
 func _loop(sname: String, vol_db: float) -> void:
+	# the game's own sample, started again whenever it ends (a hum: the seam doesn't show)
 	var p = _player(sname, vol_db)
-	if p.stream is AudioStreamSample:
-		var s: AudioStreamSample = p.stream.duplicate()
-		s.loop_mode = AudioStreamSample.LOOP_FORWARD
-		s.loop_begin = 0
-		s.loop_end = int(s.get_length() * s.mix_rate)
-		p.stream = s
+	p.connect("finished", p, "play")
 	p.play()
 	_players[sname] = p
 
