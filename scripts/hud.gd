@@ -825,6 +825,10 @@ func set_pause_visible(on: bool) -> void:
 	pause_root.visible = on
 	pause_menu.visible = true
 	settings.visible = false
+	if on and Game.has_pad():
+		var b = UI.first_button(pause_menu)
+		if b:
+			b.call_deferred("grab_focus")
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -157,11 +157,49 @@ func _shot(path: String) -> void:
 	img.save_png(path)
 
 
+func _menu_node() -> Node:
+	var st = [root]
+	while not st.empty():
+		var c = st.pop_back()
+		if c.has_method("_do_join_code"):
+			return c
+		st += c.get_children()
+	return null
+
+
 func _event(act: String) -> void:
 	var w = root.find_node("World", true, false)
 	print("event ", n, " ", act, " world=", w != null)
 	if act.begins_with("shot:"):
 		_shot(act.substr(5))
+	elif act.begins_with("joy") and act.substr(3).is_valid_integer():
+		# joy0 / joy13 ...: a controller button pressed and let go (0 a, 1 b, 2 x, 3 y, 12-15 d-pad)
+		for down in [true, false]:
+			var jb = InputEventJoypadButton.new()
+			jb.device = 0
+			jb.button_index = int(act.substr(3))
+			jb.pressed = down
+			Input.parse_input_event(jb)
+		var f = null
+		var st = [root]
+		while not st.empty() and f == null:
+			var c = st.pop_back()
+			if c is Control:
+				f = c.get_focus_owner()
+				break
+			st += c.get_children()
+		print("joy focus=%s" % (("%s '%s'" % [f.get_class(), f.text]) if f and "text" in f else str(f)))
+	elif act == "joinfield":
+		# the join screen, the room code field focused (as if walked to with the d-pad)
+		var c = _menu_node()
+		if c:
+				c._show("join")
+				c.join_code.grab_focus()
+				print("join field focused")
+	elif act == "joinstate":
+		var c = _menu_node()
+		if c:
+				print("join code='%s' name='%s' join_box=%s main=%s" % [c.join_code.text, c.join_name.text, str(c.join_box.visible), str(c.menu.visible)])
 	elif act == "j4st":
 		# sector 4: the story so far
 		var lv = w.levels[w.my_sector]
@@ -181,6 +219,15 @@ func _event(act: String) -> void:
 		w.player.global_transform.origin = d.global_transform.origin + Vector3(-1.6, 0.2, 0)
 		w.player.velocity = Vector3.ZERO
 		w.player.set_look(deg2rad(-90.0), 0.0)
+	elif act.begins_with("pad"):
+		# padfwd / padstop / padinfo: a controller's left stick, pushed up, let go
+		if act == "padfwd" or act == "padstop" or act == "padsmall":
+			var jm = InputEventJoypadMotion.new()
+			jm.device = 0
+			jm.axis = JOY_AXIS_1
+			jm.axis_value = {"padfwd": -1.0, "padstop": 0.0, "padsmall": -0.12}[act]
+			Input.parse_input_event(jm)
+		print("pad input=%s pos=%s" % [str(Input.get_vector("move_left", "move_right", "move_forward", "move_back")), str(w.player.global_transform.origin.round())])
 	elif act == "hideui":
 		# every interface layer off (the menu's, the hud's): just the picture
 		var stack = [root]

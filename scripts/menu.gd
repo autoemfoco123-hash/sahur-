@@ -40,6 +40,7 @@ var _lights = []
 
 
 func _ready() -> void:
+	Input.connect("joy_connection_changed", self, "_pad_changed")
 	call_deferred("_setup")
 
 
@@ -122,6 +123,7 @@ func _build_ui() -> void:
 	var layer = CanvasLayer.new()
 	layer.layer = 60
 	owner.add_child(layer)
+	owner.add_child(preload("res://scripts/pad_keyboard.gd").new())    # typing with a controller
 	var root = Control.new()
 	UI.full_rect(root)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -170,6 +172,7 @@ func _build_ui() -> void:
 	join_code = _field("", "6 digits")
 	join_code.rect_min_size = Vector2(260, 0)
 	join_code.max_length = 7
+	join_code.set_meta("pad_digits", true)
 	join_code.connect("text_entered", self, "_do_join_code")
 	jc.add_child(join_code)
 	jc.add_child(UI.button("join room", self, "_do_join_code", [""]))
@@ -182,6 +185,7 @@ func _build_ui() -> void:
 	join_box.add_child(jh)
 	join_ip = _field(Game.settings.get("last_ip", ""), "192.168.0.10")
 	join_ip.rect_min_size = Vector2(260, 0)
+	join_ip.set_meta("pad_digits", true)
 	join_ip.connect("text_entered", self, "_do_join_text")
 	jh.add_child(join_ip)
 	jh.add_child(UI.button("join", self, "_do_join"))
@@ -310,6 +314,32 @@ func _show(which: String) -> void:
 	if which == "lobby":
 		_refresh_lobby()
 		_on_net_chat("")
+	call_deferred("_pad_focus")
+
+
+## A controller is plugged in: the first button of the screen you are on takes the focus (the
+## d-pad / left stick moves it, A presses, B goes back).
+func _pad_focus() -> void:
+	if not Game.has_pad():
+		return
+	var box = lobby_box if lobby_box.visible else (host_box if host_box.visible else (join_box if join_box.visible else menu))
+	if box == lobby_box and ready_btn and ready_btn.is_visible_in_tree():
+		ready_btn.grab_focus()
+		return
+	var b = UI.first_button(box)
+	if b:
+		b.grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and (host_box.visible or join_box.visible) and not settings.visible:
+		_show("main")
+		get_tree().set_input_as_handled()
+
+
+func _pad_changed(_device: int, connected: bool) -> void:
+	if connected and menu.get_focus_owner() == null:
+		_pad_focus()
 
 
 func _save_name(n: String) -> void:

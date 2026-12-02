@@ -169,6 +169,13 @@ func _physics_process(delta: float) -> void:
 		var s: float = float(Game.settings.sensitivity) * 0.01
 		_yaw -= md.x * s
 		_pitch = clamp(_pitch - md.y * s, -1.45, 1.45)
+	# a controller's right stick
+	if look_enabled and controls:
+		var rs: Vector2 = Game.joy_look()
+		if rs != Vector2.ZERO:
+			var k = float(Game.settings.sensitivity) * 3.0
+			_yaw -= rs.x * k * delta
+			_pitch = clamp(_pitch - rs.y * k * 0.8 * delta, -1.45, 1.45)
 	rotation.y = _yaw
 	head.rotation.x = _pitch
 	var input = Vector2.ZERO

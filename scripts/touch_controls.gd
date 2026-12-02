@@ -7,7 +7,7 @@ extends CanvasLayer
 
 const STICK_R = 70.0
 const STICK_GRAB = 2.4       # a touch this many radii from the stick's centre takes it
-const STICK_DEAD = 0.14      # of the radius: a thumb resting still does not walk
+const STICK_DEAD = 0.0       # (the move actions' own dead zone does it: game.gd)
 
 var world
 var _stick_id = -1
@@ -246,10 +246,10 @@ func _place_stick() -> void:
 func _apply_stick() -> void:
 	var v = _stick_vec
 	var l = v.length()
-	if l < STICK_DEAD:
+	if l < 0.001:
 		v = Vector2.ZERO
 	else:
-		v = v / l * min(1.0, (l - STICK_DEAD) / (1.0 - STICK_DEAD))
+		v = v / l * min(1.0, max(0.0, l - STICK_DEAD) / (1.0 - STICK_DEAD))
 	_set_axis("move_right", max(v.x, 0.0))
 	_set_axis("move_left", max(-v.x, 0.0))
 	_set_axis("move_back", max(v.y, 0.0))

@@ -123,16 +123,50 @@ func _setup_inputs() -> void:
 			var ev = InputEventKey.new()
 			ev.physical_scancode = k
 			InputMap.action_add_event(action, ev)
-	# the touch stick already has its own dead zone: the engine's default (half the push) on top
-	# of it would leave a thumb pushing halfway doing nothing
+	# one dead zone for the sticks (a resting thumbstick is never quite at zero) and the touch
+	# stick alike; the engine's default (half the push) would leave a stick pushed halfway idle
 	for action in ["move_forward", "move_back", "move_left", "move_right"]:
-		InputMap.action_set_deadzone(action, 0.05)
+		InputMap.action_set_deadzone(action, 0.2)
+	# a controller (xbox layout): left stick walks, A jump, B crouch, X interact, Y shout,
+	# RT / RB photo, start pause. The right stick looks (player.gd reads it).
+	var pads = {
+		"jump": [JOY_XBOX_A], "crouch": [JOY_XBOX_B, JOY_L3], "interact": [JOY_XBOX_X],
+		"shout": [JOY_XBOX_Y, JOY_L], "photo": [JOY_R, JOY_R2], "pause": [JOY_START],
+	}
+	for action in pads:
+		for bi in pads[action]:
+			var jb = InputEventJoypadButton.new()
+			jb.button_index = bi
+			InputMap.action_add_event(action, jb)
+	for m in [["move_left", JOY_AXIS_0, -1.0], ["move_right", JOY_AXIS_0, 1.0], ["move_forward", JOY_AXIS_1, -1.0],
+			["move_back", JOY_AXIS_1, 1.0], ["photo", JOY_AXIS_7, 1.0],
+			["ui_up", JOY_AXIS_1, -1.0], ["ui_down", JOY_AXIS_1, 1.0], ["ui_left", JOY_AXIS_0, -1.0], ["ui_right", JOY_AXIS_0, 1.0]]:
+		var jm = InputEventJoypadMotion.new()
+		jm.axis = m[1]
+		jm.axis_value = m[2]
+		InputMap.action_add_event(m[0], jm)
 	var lclick = InputEventMouseButton.new()
 	lclick.button_index = BUTTON_LEFT
 	InputMap.action_add_event("interact", lclick)
 	var rclick = InputEventMouseButton.new()
 	rclick.button_index = BUTTON_RIGHT
 	InputMap.action_add_event("photo", rclick)
+
+
+## The right stick of the first controller, dead zone taken out, gentle near the middle.
+func joy_look() -> Vector2:
+	var pads = Input.get_connected_joypads()
+	if pads.empty():
+		return Vector2.ZERO
+	var v = Vector2(Input.get_joy_axis(pads[0], JOY_AXIS_2), Input.get_joy_axis(pads[0], JOY_AXIS_3))
+	var l = v.length()
+	if l < 0.2:
+		return Vector2.ZERO
+	return v / l * pow(min((l - 0.2) / 0.8, 1.0), 1.6)
+
+
+func has_pad() -> bool:
+	return not Input.get_connected_joypads().empty()
 
 
 # ------------------------------------------------------------------ settings

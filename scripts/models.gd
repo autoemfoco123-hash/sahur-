@@ -56,12 +56,37 @@ static func box_sub(s: Vector3, step := 0.6) -> CubeMesh:
 	return m
 
 
-static func torus(inner: float, outer: float, rings := 32, rseg := 16) -> TorusMesh:
-	var m = TorusMesh.new()
-	m.inner_radius = inner
-	m.outer_radius = outer
-	m.rings = rings
-	m.ring_segments = rseg
+## A ring lying flat (round the y axis), built here so it also works on engines without TorusMesh
+## (the xbox build is made with Godot 3.5). inner / outer: the hole's and the outside's radius.
+static func torus(inner: float, outer: float, rings := 32, rseg := 16) -> ArrayMesh:
+	var mid = (inner + outer) * 0.5
+	var tube = (outer - inner) * 0.5
+	var verts = PoolVector3Array()
+	var norms = PoolVector3Array()
+	var uvs = PoolVector2Array()
+	var idx = PoolIntArray()
+	for i in rings + 1:
+		var a = TAU * i / rings
+		var dir = Vector3(cos(a), 0, sin(a))
+		for j in rseg + 1:
+			var b = TAU * j / rseg
+			var n = dir * cos(b) + Vector3(0, sin(b), 0)
+			verts.append(dir * mid + n * tube)
+			norms.append(n)
+			uvs.append(Vector2(float(i) / rings, float(j) / rseg))
+	for i in rings:
+		for j in rseg:
+			var p0 = i * (rseg + 1) + j
+			var p1 = (i + 1) * (rseg + 1) + j
+			idx.append_array([p0, p1, p0 + 1, p1, p1 + 1, p0 + 1])
+	var arr = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m = ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return m
 
 

@@ -83,12 +83,40 @@ static func button(text: String, target: Object, method: String, binds := [], si
 	b.add_color_override("font_color_pressed", AMBER)
 	b.add_stylebox_override("normal", box(Color(1, 1, 1, 0.0)))
 	b.add_stylebox_override("hover", box(Color(1, 1, 1, 0.10)))
-	b.add_stylebox_override("focus", box(Color(1, 1, 1, 0.06)))
+	b.add_stylebox_override("focus", focus_box())
 	b.add_stylebox_override("pressed", box(Color(1, 0.78, 0.25, 0.18)))
 	b.connect("pressed", Audio, "play", ["ui_click", -10.0])
 	b.connect("mouse_entered", Audio, "play", ["ui_hover", -16.0])
 	b.connect("pressed", target, method, binds)
 	return b
+
+
+## The first visible button under a node (for a controller to start from).
+static func first_button(n: Node) -> Button:
+	for c in n.get_children():
+		if c is Button and c.is_visible_in_tree() and not c.disabled:
+			return c
+		var b = first_button(c)
+		if b:
+			return b
+	return null
+
+
+## Where a controller is: a soft fill and an amber bar on the left.
+static func focus_box() -> StyleBox:
+	var sb = StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.1)
+	sb.border_color = AMBER
+	sb.border_width_left = 3
+	sb.corner_radius_top_left = 10
+	sb.corner_radius_top_right = 10
+	sb.corner_radius_bottom_left = 10
+	sb.corner_radius_bottom_right = 10
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 9
+	sb.content_margin_bottom = 9
+	return sb
 
 
 static func full_rect(c: Control) -> Control:
