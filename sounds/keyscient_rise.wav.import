@@ -1,0 +1,23 @@
+[remap]
+
+importer="wav"
+type="AudioStreamSample"
+path="res://.import/keyscient_rise.wav-4488af52c90e20bc959bf404c6ec889c.sample"
+
+[deps]
+
+source_file="res://sounds/keyscient_rise.wav"
+dest_files=[ "res://.import/keyscient_rise.wav-4488af52c90e20bc959bf404c6ec889c.sample" ]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=1

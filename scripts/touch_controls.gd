@@ -6,12 +6,19 @@ extends CanvasLayer
 ## buttons     = e (only when something is interactable) · crouch · pause
 
 const STICK_R = 70.0
-const STICK_GRAB = 2.0       # a touch this many radii from the stick's centre takes it
+const STICK_GRAB = 2.6       # a touch this many radii from the stick's centre takes it
+const STICK_GRACE = 90       # ms a released stick keeps its push before it lets go...
+const STICK_GRACE_ODD = 700  # ...and when another finger landed or lifted at that same moment:
+                             # some Android phones then send a false "released" for the thumb on
+                             # the stick, which carries on right after (no snapping to the middle)
 
 var world
 var _stick_id = -1
 var _stick_origin = Vector2.ZERO
 var _stick_vec = Vector2.ZERO
+var _stick_lost = 0          # when the stick's finger was reported gone (0: it is not)
+var _stick_grace = STICK_GRACE
+var _other_touch = -10000    # when another finger last landed or lifted
 var _look_id = -1
 var _look_last = Vector2.ZERO
 var _look_start = Vector2.ZERO
@@ -142,16 +149,21 @@ func _input(event: InputEvent) -> void:
 	if world == null or world.hud == null:
 		return
 	if event is InputEventScreenTouch:
+		var now = OS.get_ticks_msec()
+		if event.index != _stick_id:
+			_other_touch = now
+			if _stick_id == -1 and _stick_lost != 0 and now - _stick_lost < 120:
+				_stick_grace = STICK_GRACE_ODD     # the thumb's release came with this one: suspect
 		if event.pressed:
 			if world.hud.note_open:
 				world.close_note()
 				return
 			if _on_button(event.position) or world.paused or world.dying or world.my_out:
 				return
-			if _stick_id == -1 and event.position.distance_to(_stick_center()) < STICK_R * STICK_GRAB:
-				_stick_id = event.index
-				_stick_origin = _stick_center()
-				_stick_drag(event.position)
+			if event.index == _look_id:
+				_look_id = -1             # (its release never came: a new finger has that id now)
+			if (_stick_id == -1 or event.index == _stick_id) and _in_stick_zone(event.position):
+				_take_stick(event.index, event.position)
 			elif _look_id == -1:
 				_look_id = event.index
 				_look_last = event.position
@@ -159,10 +171,10 @@ func _input(event: InputEvent) -> void:
 				_look_t0 = OS.get_ticks_msec()
 		else:
 			if event.index == _stick_id:
+				# not straight to the middle: if that thumb is still there, it shows up again
 				_stick_id = -1
-				_stick_vec = Vector2.ZERO
-				_place_stick()
-				_apply_stick()
+				_stick_lost = now
+				_stick_grace = STICK_GRACE_ODD if now - _other_touch < 120 else STICK_GRACE
 			elif event.index == _look_id:
 				_look_id = -1
 				# A quick tap (no drag) while he is calling = you answer him.
@@ -177,6 +189,17 @@ func _input(event: InputEvent) -> void:
 					ev2.pressed = false
 					Input.parse_input_event(ev2)
 	elif event is InputEventScreenDrag:
+		if event.index != _stick_id and event.index != _look_id and not world.paused and not world.dying and not world.my_out:
+			# a finger we lost track of (its "pressed" never came, or a false release): the stick
+			# takes it back if it is on the stick's side, else it looks
+			if _stick_id == -1 and _in_stick_zone(event.position):
+				_take_stick(event.index, event.position)
+				return
+			if _look_id == -1 and not _in_stick_zone(event.position):
+				_look_id = event.index
+				_look_last = event.position
+				_look_start = event.position
+				_look_t0 = OS.get_ticks_msec()
 		if event.index == _stick_id:
 			_stick_drag(event.position)
 		elif event.index == _look_id and world.player and world.player.controls and world.player.look_enabled:
@@ -185,6 +208,29 @@ func _input(event: InputEvent) -> void:
 			var s: float = float(Game.settings.sensitivity) * 0.018
 			world.player._yaw -= d.x * s
 			world.player._pitch = clamp(world.player._pitch - d.y * s, -1.45, 1.45)
+
+
+## The stick's side of the screen: around the stick, generously (a thumb is not a mouse).
+func _in_stick_zone(pos: Vector2) -> bool:
+	var vp = get_viewport().get_visible_rect().size
+	if _on_button(pos):
+		return false
+	return pos.distance_to(_stick_center()) < STICK_R * STICK_GRAB or (pos.x < vp.x * 0.3 and pos.y > vp.y * 0.45)
+
+
+func _take_stick(index: int, pos: Vector2) -> void:
+	_stick_id = index
+	_stick_lost = 0
+	_stick_origin = _stick_center()
+	_stick_drag(pos)
+
+
+func _drop_stick() -> void:
+	_stick_id = -1
+	_stick_lost = 0
+	_stick_vec = Vector2.ZERO
+	_place_stick()
+	_apply_stick()
 
 
 func _he_is_calling() -> bool:
@@ -228,14 +274,13 @@ func _process(_d: float) -> void:
 	if world == null or world.hud == null:
 		return
 	world.hud._right.visible = false
-	var show = not world.dying and not world.my_out and not world.paused
+	var show = not world.dying and not world.my_out and not world.paused and (world.player == null or world.player.controls)
 	_base.visible = show
 	_knob.visible = show
-	if not show and _stick_id != -1:
-		_stick_id = -1
-		_stick_vec = Vector2.ZERO
-		_place_stick()
-		_apply_stick()
+	if not show and (_stick_id != -1 or _stick_lost != 0):
+		_drop_stick()
+	elif _stick_id == -1 and _stick_lost != 0 and OS.get_ticks_msec() - _stick_lost > _stick_grace:
+		_drop_stick()             # it really was let go
 	_btn_e.visible = world.hud.prompt_box.visible
 	for b in _buttons:
 		if b != _btn_e:

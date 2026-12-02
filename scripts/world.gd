@@ -1236,7 +1236,7 @@ func kill(_id: String, msg: String) -> void:
 	_rig = Spatial.new()
 	player.cam.add_child(_rig)
 	var m: Spatial
-	_scare_sound = {"keys": "scare_keys", "67": "scare_67", "ultra": "scare_67"}.get(_id, "scare_scream")
+	_scare_sound = {"keys": "scare_keys", "67": "scare_67", "ultra": "scare_67", "keyscient": "keyscient_scream"}.get(_id, "scare_scream")
 	_scare_hands = []
 	if _id == "67" or _id == "ultra":
 		var SM = load("res://scripts/sixseven_model.gd")
@@ -1251,6 +1251,14 @@ func kill(_id: String, msg: String) -> void:
 			if h:
 				_scare_hands.append(h)
 		post.set_shader_param("ca_amount", 0.0)
+	elif _id == "keyscient":
+		# its face, a picture on a tape, right against yours; both pinpricks on you
+		m = load("res://scripts/keyscient_model.gd").build_scare()
+		_rig.add_child(m)
+		m.rotation.y = PI
+		_scare_base = Vector3(0, 0.0, -0.46)
+		_scare_mouth = null
+		post.set_shader_param("vhs", 1.0)
 	elif _id == "keys":
 		m = load("res://scripts/keys_model.gd").build()
 		_rig.add_child(m)
@@ -1460,6 +1468,7 @@ func complete() -> void:
 	if dying or completing or my_out:
 		return
 	completing = true
+	Game.clear_checkpoint()          # the run is over: nothing left to pick up
 	player.controls = false
 	Audio.play("ding", -2.0)
 	Audio.play("transition", -2.0)

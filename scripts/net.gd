@@ -64,6 +64,8 @@ var ping_ms = -1                  # client: round trip to the host
 var continues_left = -1           # team wipes hush can still undo this run (-1: no limit)
 var pending_note = ""             # shown once the world is up (why we are back at a door)
 var _cp_points = {}               # id -> points when the team got to the current door
+var cp_part = 0                   # server: how far into the deepest sector (sector 4: the job)
+var _run_part = 0
 var _dead_since = {}
 var _revive_poll = 1.0
 var _cont_t = -1.0
@@ -397,6 +399,7 @@ func _start_round(cont := false, note := "") -> void:
 		round_seed = seed_override if seed_override >= 0 else randi() % 2000000000
 		continues_left = -1 if players.size() <= 1 else TEAM_CONTINUES
 		_run_level = level_id
+		_run_part = cp_part
 	wave = int(max(0, Game.LEVELS.find(level_id)))
 	for id in players:
 		players[id].sector = wave
@@ -713,6 +716,7 @@ func _check_round_end() -> void:
 
 func _end_round() -> void:
 	level_id = _run_level      # the next round from the lobby starts where this run began
+	cp_part = _run_part
 	var res = []
 	var anyone_out = false
 	for id in round_ids():

@@ -149,7 +149,8 @@ func _build_ui() -> void:
 	# a run you did not finish can be picked up at the deepest door it got to
 	if Game.checkpoint > 0 and Game.checkpoint < Game.LEVELS.size():
 		var cp = Game.INFO.get(Game.LEVELS[Game.checkpoint], {})
-		host_box.add_child(UI.button("continue from %s · %s" % [cp.get("title", ""), cp.get("name", "")], self, "_do_host", [true], 18))
+		var part = (" · job %d/5" % Game.checkpoint_part) if Game.LEVELS[Game.checkpoint] == "4" and Game.checkpoint_part > 1 else ""
+		host_box.add_child(UI.button("continue from %s · %s%s" % [cp.get("title", ""), cp.get("name", ""), part], self, "_do_host", [true], 18))
 	host_box.add_child(UI.label("you get a room code: give it to your friends.\nthey type it in \"join a game\", from anywhere, any network.\non the same wi-fi they also see your game in their list.", 13, UI.FAINT))
 	host_box.add_child(UI.button("‹ back", self, "_show", ["main"], 18))
 	# --- join
@@ -296,6 +297,7 @@ func _save_name(n: String) -> void:
 func _do_host(from_checkpoint := false) -> void:
 	_save_name(host_name.text)
 	Net.level_id = Game.LEVELS[Game.checkpoint] if from_checkpoint and Game.checkpoint < Game.LEVELS.size() else "0"
+	Net.cp_part = Game.checkpoint_part if from_checkpoint else 0
 	if Net.host(host_name.text):
 		_show("lobby")
 

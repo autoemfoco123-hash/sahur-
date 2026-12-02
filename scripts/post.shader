@@ -21,6 +21,7 @@ uniform float nv_gain = 22.0;
 uniform float ca_amount = 1.0;      // chromatic aberration (0 = none)
 uniform float invert = 0.0;         // the world in negative (a 67 call)
 uniform float danger_red = 1.0;     // 0 in the monochrome sectors: danger darkens, never reddens
+uniform float vhs = 0.0;            // an old tape (sector 4's keyscient): 0 off .. 1 falling apart
 
 float rnd(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -45,6 +46,18 @@ void fragment() {
 	float fe = clamp(fisheye * k * 0.92 + danger * 0.05 + madness * 0.08, 0.0, 1.0);
 	uv = fish(uv, aspect, fe);
 	uv += vec2(sin(uv.y * 16.0 + t * 2.5), cos(uv.x * 12.0 + t * 2.0)) * 0.004 * madness * madness * k;
+	// the tape: lines jitter, a tracking band rolls up the picture, now and then it jumps
+	float band = 0.0;
+	if (vhs > 0.001) {
+		float ln = floor(SCREEN_UV.y * res.y / 3.0);
+		float fr = floor(t * 24.0);
+		uv.x += (rnd(vec2(ln, fr)) - 0.5) * 0.003 * vhs;
+		band = smoothstep(0.05, 0.0, abs(SCREEN_UV.y - fract(t * 0.06)));
+		uv.x += band * (rnd(vec2(fr, ln * 0.3)) - 0.3) * 0.03 * vhs;
+		if (rnd(vec2(fr, 3.1)) > 1.0 - 0.06 * vhs) {
+			uv.y += (rnd(vec2(fr, 7.7)) - 0.5) * 0.02 * vhs;
+		}
+	}
 	vec2 c = uv - 0.5;
 	float r2 = dot(c, c);
 	vec2 ca = normalize(c + 0.00001) * (0.0006 + r2 * 0.008 + danger * 0.004 + madness * 0.008 + flash * 0.02) * k * ca_amount;
@@ -108,6 +121,16 @@ void fragment() {
 	col *= mix(1.0, vig, (0.45 + danger * 0.4) * k);
 	col = mix(col, col * mix(vec3(0.45), vec3(1.0, 0.25, 0.2), danger_red), danger * 0.2 * (1.0 - vig) * k);
 	col += (rnd(SCREEN_UV * res + fract(t * 7.13) * 100.0) - 0.5) * (grain + madness * 0.08) * k;
+	if (vhs > 0.001) {
+		// the colour bleeds to the right, scanlines, washed out, snow
+		float bleed = texture(SCREEN_TEXTURE, uv + vec2(0.0035 * vhs, 0.0)).r - texture(SCREEN_TEXTURE, uv).r;
+		col.r += bleed * brightness * 0.55 * vhs;
+		col *= 1.0 - 0.16 * vhs * (0.5 + 0.5 * sin(SCREEN_UV.y * res.y * 1.57));
+		float lv = dot(col, vec3(0.299, 0.587, 0.114));
+		col = mix(col, vec3(lv) * vec3(1.06, 1.0, 0.9), 0.3 * vhs);
+		col += band * 0.12 * vhs;
+		col += (rnd(SCREEN_UV * res * 0.5 + fract(t * 9.1) * 50.0) - 0.5) * 0.14 * vhs;
+	}
 	col = mix(col, vec3(0.9, 0.9, 0.88), flash * 0.5);
 	col = mix(col, vec3(1.0) - col, invert);
 	col = mix(col, vec3(0.0), fade);

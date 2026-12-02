@@ -18,6 +18,7 @@ var room_code := ""
 var auto4 := false       # sector 4 autopilot (action "a4")
 var _a4_stage := -9
 var _a4_gone := 0
+var _a4_photo := -1
 
 
 func _initialize() -> void:
@@ -132,12 +133,30 @@ func _auto4() -> void:
 				_net().request("photo", ["keys", 77, w.enemies.find(lv.keys[0])])
 		4:
 			if lead:
-				w.player.global_transform.origin = lv._deck(Vector2(23.4, 23.4), 0.4)
-				lv._use_case()
+				if lv._case_follow < 0 and lv._case.get_parent() == lv.geo:
+					w.player.global_transform.origin = lv._case.global_transform.origin + Vector3(-1.0, 0.3, -1.0)
+					lv._use_case()
+				elif lv._case.get_parent() != lv.geo:
+					var mp = lv.crew[4].global_transform.origin
+					w.player.global_transform.origin = mp + Vector3(1.5, 0.4, 1.5)
 		5:
-			var at = lv._deck(Vector2(11, 7) if lead else Vector2(12.5, 6), 0.4)
-			if w.player.global_transform.origin.distance_to(at) > 1.0:
-				w.player.global_transform.origin = at
+			if lead:
+				w.player.global_transform.origin = lv._deck(lv.KB_AT + Vector2(2.5, 2.5), 0.4)
+		6:
+			if lv._scene == "":
+				var at = lv._deck(Vector2(18, -4) if lead else Vector2(16, 4), 0.4)
+				if w.player.global_transform.origin.distance_to(at) > 2.0:
+					w.player.global_transform.origin = at
+				var to = lv._boss_face_pos() - w.player.cam.global_transform.origin
+				if lv._b_open:
+					w.player.set_look(atan2(-to.x, -to.z) + PI, -0.3)
+				else:
+					w.player.set_look(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
+					if _a4_photo != lv._b_shut_n:
+						_a4_photo = lv._b_shut_n
+						_net().request("photo", ["keyscient", 85, -1])
+	if "god4" in OS.get_cmdline_args():
+		root.get_node("Game").brain_cells = 100.0
 
 
 func _alive(net) -> String:

@@ -12,6 +12,7 @@ var _a4_gone := 0
 var _a4_stage := -9
 var _a4_shot := -1
 var _a4_reinf := -1
+var _a4_photo := -1
 
 
 ## Sector 4 autopilot: does each crew member's job as soon as it is given (the keys asleep).
@@ -25,6 +26,9 @@ func _auto4() -> void:
 	if not "keys4" in OS.get_cmdline_args():
 		for k in lv.keys:
 			k.dormant = 1e9
+	if lv._scene != "" and n % 45 == 0:
+		_shot("%s/s_%s_%04.1f.png" % [auto4, lv._scene, lv._scene_t])
+		return
 	if _a4_shot > 0 and n >= _a4_shot:
 		_a4_shot = -1
 		_shot("%s/a4_%04d.png" % [auto4, n])
@@ -66,13 +70,32 @@ func _auto4() -> void:
 			var i = w.enemies.find(lv.keys[0])
 			w.photo_scored(1, "keys", 82, i)
 		4:
-			w.player.global_transform.origin = lv._deck(Vector2(23.4, 23.4), 0.4)
-			lv._use_case()
+			if lv._case_by < 0:
+				w.player.global_transform.origin = lv._case_at + Vector3(-1.0, 0.3, -1.0)
+				lv._use_case()
+			else:
+				# carry it to mateo, facing him
+				var mp = lv.crew[4].global_transform.origin
+				w.player.global_transform.origin = mp + Vector3(1.5, 0.4, 1.5)
+				w.player.set_look(atan2(-(-1.5), -(-1.5)), -0.2)
 		5:
-			if w.player.global_transform.origin.distance_to(lv._deck(Vector2(11, 7), 0.4)) > 1.0:
-				w.player.global_transform.origin = lv._deck(Vector2(11, 7), 0.4)
-			var to = lv.crew[0].global_transform.origin - w.player.global_transform.origin
-			w.player.set_look(atan2(-to.x, -to.z), -0.1)
+			w.player.global_transform.origin = lv._deck(lv.KB_AT + Vector2(2.5, 2.5), 0.4)
+		6:
+			# from the east side of the deck: a photo while its eyes are shut, eyes down while open
+			if lv._scene == "":
+				var at = lv._deck(Vector2(18, -4), 0.4)
+				if w.player.global_transform.origin.distance_to(at) > 2.0:
+					w.player.global_transform.origin = at
+				var to = lv._boss_face_pos() - w.player.cam.global_transform.origin
+				if lv._b_open:
+					w.player.set_look(atan2(-to.x, -to.z) + PI, -0.3)
+				else:
+					w.player.set_look(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
+					if _a4_photo != lv._b_shut_n:
+						_a4_photo = lv._b_shut_n
+						w.photo_scored(1, "keyscient", 85, -1)
+	if "god4" in OS.get_cmdline_args():
+		root.get_node("Game").brain_cells = 100.0
 
 
 func _initialize() -> void:
@@ -628,6 +651,38 @@ func _event(act: String) -> void:
 			dr.position = at + Vector2(0, -90)
 			Input.parse_input_event(dr)
 		print("stick ", act, " center ", at, " player ", w.player.global_transform.origin.round())
+	elif act.begins_with("stk"):
+		# stkglitch: a second finger lands, the stick's finger gets a false release and moves on
+		# stkinfo: the stick's state · stklift: the thumb really goes
+		var tc = null
+		for c in root.get_children():
+			for c2 in [c] + c.get_children():
+				if c2.has_method("_stick_center"):
+					tc = c2
+		var at = tc._stick_center()
+		if act == "stkglitch":
+			var e1 = InputEventScreenTouch.new()
+			e1.index = 1
+			e1.position = Vector2(900, 200)
+			e1.pressed = true
+			Input.parse_input_event(e1)
+			var e2 = InputEventScreenTouch.new()
+			e2.index = 0
+			e2.position = at + Vector2(0, -90)
+			e2.pressed = false
+			Input.parse_input_event(e2)
+		elif act == "stkmove":
+			var dr = InputEventScreenDrag.new()
+			dr.index = 0
+			dr.position = at + Vector2(20, -95)
+			Input.parse_input_event(dr)
+		elif act == "stklift":
+			var e3 = InputEventScreenTouch.new()
+			e3.index = 0
+			e3.position = at + Vector2(20, -95)
+			e3.pressed = false
+			Input.parse_input_event(e3)
+		print("stick id=%d vec=%s lost=%d input=%s pos=%s" % [tc._stick_id, str(tc._stick_vec), tc._stick_lost, str(Input.get_vector("move_left", "move_right", "move_forward", "move_back")), str(w.player.global_transform.origin.round())])
 	elif act == "faceenemy":
 		# stand 3.5 m in front of this sector's brainrot, held still, looking at its face
 		var e = null

@@ -29,6 +29,7 @@ var brain_cells = 100.0
 var level_start_cells = 100.0
 var furthest = 0
 var checkpoint = 0          # the deepest sector door reached in an unfinished run (0: none)
+var checkpoint_part = 0     # and how far into that sector (sector 4: the job the team was on)
 var forced_seed = -1
 var cache = {}   # shared resource cache for the static helper classes
 
@@ -93,6 +94,8 @@ func _boot_server(args: Array) -> void:
 			n = a.substr(5)
 		elif a.begins_with("level=") and INFO.has(a.substr(6)):
 			Net.level_id = a.substr(6)
+		elif a.begins_with("part="):
+			Net.cp_part = int(a.substr(5))        # (testing: start partway into that sector)
 	if Net.host(n, true, "room" in args):
 		get_tree().change_scene("res://scenes/server.tscn")
 	else:
@@ -175,6 +178,7 @@ func load_save() -> void:
 	if cf.load(SAVE_PATH) == OK:
 		furthest = cf.get_value("save", "furthest", 0)
 		checkpoint = int(cf.get_value("save", "checkpoint", 0))
+		checkpoint_part = int(cf.get_value("save", "checkpoint_part", 0))
 		brain_cells = cf.get_value("save", "brain_cells", 100.0)
 
 
@@ -182,6 +186,7 @@ func write_save() -> void:
 	var cf = ConfigFile.new()
 	cf.set_value("save", "furthest", furthest)
 	cf.set_value("save", "checkpoint", checkpoint)
+	cf.set_value("save", "checkpoint_part", checkpoint_part)
 	cf.set_value("save", "brain_cells", level_start_cells)
 	cf.save(SAVE_PATH)
 
@@ -190,13 +195,22 @@ func write_save() -> void:
 func reached(i: int) -> void:
 	if i > checkpoint and i < LEVELS.size():
 		checkpoint = i
+		checkpoint_part = 0
+		write_save()
+
+
+## Further into sector i (sector 4: job k started): a team sent back starts there again.
+func reached_part(i: int, k: int) -> void:
+	if i == checkpoint and k > checkpoint_part:
+		checkpoint_part = k
 		write_save()
 
 
 ## The run is over (somebody got out): nothing left to pick up.
 func clear_checkpoint() -> void:
-	if checkpoint != 0:
+	if checkpoint != 0 or checkpoint_part != 0:
 		checkpoint = 0
+		checkpoint_part = 0
 		write_save()
 
 
