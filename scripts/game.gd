@@ -123,6 +123,10 @@ func _setup_inputs() -> void:
 			var ev = InputEventKey.new()
 			ev.physical_scancode = k
 			InputMap.action_add_event(action, ev)
+	# the touch stick already has its own dead zone: the engine's default (half the push) on top
+	# of it would leave a thumb pushing halfway doing nothing
+	for action in ["move_forward", "move_back", "move_left", "move_right"]:
+		InputMap.action_set_deadzone(action, 0.05)
 	var lclick = InputEventMouseButton.new()
 	lclick.button_index = BUTTON_LEFT
 	InputMap.action_add_event("interact", lclick)

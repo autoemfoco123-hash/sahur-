@@ -7,7 +7,7 @@ extends Node
 ##   the calls, catches, escapes and the end of the round; each player sends its own movement
 ## Every RPC lives on this autoload (/root/Net), so node paths always match on all peers.
 
-const VERSION = "sahur-mp-6"
+const VERSION = "sahur-mp-7"
 const PORT = 7777
 const DISCOVERY_PORT = 7778
 const MAX_PLAYERS = 8
@@ -340,7 +340,7 @@ func _set_ready(id: int, r: bool) -> void:
 
 func _sync() -> void:
 	if is_server():
-		rpc("_players", players, state == PLAYING, level_id)
+		rpc("_players", players, state == PLAYING, level_id, cp_part)
 	emit_signal("players_changed")
 
 
@@ -444,9 +444,10 @@ remote func _welcome(sname: String, playing: bool, log_: Array) -> void:
 	emit_signal("players_changed")
 
 
-remote func _players(p: Dictionary, _playing: bool, lvl := "0") -> void:
+remote func _players(p: Dictionary, _playing: bool, lvl := "0", part := 0) -> void:
 	players = p
 	level_id = lvl
+	cp_part = part
 	emit_signal("players_changed")
 
 
@@ -715,8 +716,6 @@ func _check_round_end() -> void:
 
 
 func _end_round() -> void:
-	level_id = _run_level      # the next round from the lobby starts where this run began
-	cp_part = _run_part
 	var res = []
 	var anyone_out = false
 	for id in round_ids():
@@ -724,6 +723,16 @@ func _end_round() -> void:
 		var where = "sector %d" % int(p.get("sector", 0))
 		res.append([p.name, "made it out" if p.escaped else "became rot in " + where, p.cidx, p.get("photo", 0), p.get("photo_of", ""), int(p.get("points", 0))])
 		anyone_out = anyone_out or p.escaped
+	if anyone_out:
+		# the run is over, somebody got out: the next one starts at the beginning
+		level_id = "0"
+		cp_part = 0
+	else:
+		# nobody made it: the lobby keeps the checkpoint. The next round starts at the door of the
+		# deepest sector the team reached (and, in jupiter, at the job it was on)
+		level_id = Game.LEVELS[int(clamp(wave, 0, Game.LEVELS.size() - 1))]
+		if level_id != "4":
+			cp_part = 0
 	_log("round over · deepest sector %d · %s" % [wave, "someone made it out" if anyone_out else "nobody made it out"])
 	for id in players:
 		players[id].in_game = false

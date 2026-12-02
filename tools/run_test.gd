@@ -181,6 +181,25 @@ func _event(act: String) -> void:
 		w.player.global_transform.origin = d.global_transform.origin + Vector3(-1.6, 0.2, 0)
 		w.player.velocity = Vector3.ZERO
 		w.player.set_look(deg2rad(-90.0), 0.0)
+	elif act == "hideui":
+		# every interface layer off (the menu's, the hud's): just the picture
+		var stack = [root]
+		while not stack.empty():
+			var n = stack.pop_back()
+			if n is CanvasLayer and n.layer >= 55:
+				n.visible = false
+				for c in n.get_children():
+					if c is CanvasItem:
+						c.visible = false
+			for c in n.get_children():
+				stack.append(c)
+	elif act == "j4intro":
+		# the keyscient's entrance, from wherever you stand up there
+		w.levels[w.my_sector]._intro_scene()
+	elif act == "j4lookboss":
+		var lv = w.levels[w.my_sector]
+		var to = lv._boss_face_pos() - w.player.cam.global_transform.origin
+		w.player.set_look(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
 	elif act == "j4plate":
 		var lv = w.levels[w.my_sector]
 		w.player.global_transform.origin = lv._plate_pos() + Vector3(0, 0.2, 0)
@@ -676,13 +695,20 @@ func _event(act: String) -> void:
 			dr.index = 0
 			dr.position = at + Vector2(20, -95)
 			Input.parse_input_event(dr)
+		elif act == "stkcorner":
+			# a thumb comes down in the corner of the stick's side, off the middle, and rests
+			var e4 = InputEventScreenTouch.new()
+			e4.index = 0
+			e4.position = at + Vector2(-80, 120)
+			e4.pressed = true
+			Input.parse_input_event(e4)
 		elif act == "stklift":
 			var e3 = InputEventScreenTouch.new()
 			e3.index = 0
 			e3.position = at + Vector2(20, -95)
 			e3.pressed = false
 			Input.parse_input_event(e3)
-		print("stick id=%d vec=%s lost=%d input=%s pos=%s" % [tc._stick_id, str(tc._stick_vec), tc._stick_lost, str(Input.get_vector("move_left", "move_right", "move_forward", "move_back")), str(w.player.global_transform.origin.round())])
+		print("stick id=%d vec=%s input=%s pos=%s" % [tc._stick_id, str(tc._stick_vec), str(Input.get_vector("move_left", "move_right", "move_forward", "move_back")), str(w.player.global_transform.origin.round())])
 	elif act == "faceenemy":
 		# stand 3.5 m in front of this sector's brainrot, held still, looking at its face
 		var e = null

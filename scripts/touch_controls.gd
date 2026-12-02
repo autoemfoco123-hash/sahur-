@@ -6,19 +6,13 @@ extends CanvasLayer
 ## buttons     = e (only when something is interactable) · crouch · pause
 
 const STICK_R = 70.0
-const STICK_GRAB = 2.6       # a touch this many radii from the stick's centre takes it
-const STICK_GRACE = 90       # ms a released stick keeps its push before it lets go...
-const STICK_GRACE_ODD = 700  # ...and when another finger landed or lifted at that same moment:
-                             # some Android phones then send a false "released" for the thumb on
-                             # the stick, which carries on right after (no snapping to the middle)
+const STICK_GRAB = 2.4       # a touch this many radii from the stick's centre takes it
+const STICK_DEAD = 0.14      # of the radius: a thumb resting still does not walk
 
 var world
 var _stick_id = -1
 var _stick_origin = Vector2.ZERO
 var _stick_vec = Vector2.ZERO
-var _stick_lost = 0          # when the stick's finger was reported gone (0: it is not)
-var _stick_grace = STICK_GRACE
-var _other_touch = -10000    # when another finger last landed or lifted
 var _look_id = -1
 var _look_last = Vector2.ZERO
 var _look_start = Vector2.ZERO
@@ -149,11 +143,6 @@ func _input(event: InputEvent) -> void:
 	if world == null or world.hud == null:
 		return
 	if event is InputEventScreenTouch:
-		var now = OS.get_ticks_msec()
-		if event.index != _stick_id:
-			_other_touch = now
-			if _stick_id == -1 and _stick_lost != 0 and now - _stick_lost < 120:
-				_stick_grace = STICK_GRACE_ODD     # the thumb's release came with this one: suspect
 		if event.pressed:
 			if world.hud.note_open:
 				world.close_note()
@@ -171,10 +160,7 @@ func _input(event: InputEvent) -> void:
 				_look_t0 = OS.get_ticks_msec()
 		else:
 			if event.index == _stick_id:
-				# not straight to the middle: if that thumb is still there, it shows up again
-				_stick_id = -1
-				_stick_lost = now
-				_stick_grace = STICK_GRACE_ODD if now - _other_touch < 120 else STICK_GRACE
+				_drop_stick()            # let go: it stops, right now
 			elif event.index == _look_id:
 				_look_id = -1
 				# A quick tap (no drag) while he is calling = you answer him.
@@ -218,16 +204,18 @@ func _in_stick_zone(pos: Vector2) -> bool:
 	return pos.distance_to(_stick_center()) < STICK_R * STICK_GRAB or (pos.x < vp.x * 0.3 and pos.y > vp.y * 0.45)
 
 
+## The stick stays drawn where it is, but its zero is wherever the thumb lands: no jump, no
+## walking off on its own because the thumb came down a little off the middle.
 func _take_stick(index: int, pos: Vector2) -> void:
 	_stick_id = index
-	_stick_lost = 0
-	_stick_origin = _stick_center()
-	_stick_drag(pos)
+	_stick_origin = pos
+	_stick_vec = Vector2.ZERO
+	_place_stick()
+	_apply_stick()
 
 
 func _drop_stick() -> void:
 	_stick_id = -1
-	_stick_lost = 0
 	_stick_vec = Vector2.ZERO
 	_place_stick()
 	_apply_stick()
@@ -249,14 +237,19 @@ func _stick_drag(pos: Vector2) -> void:
 
 
 func _place_stick() -> void:
-	_base.rect_position = _stick_origin - _base.rect_size * 0.5
-	_knob.rect_position = _stick_origin + _stick_vec * STICK_R - _knob.rect_size * 0.5
+	var c = _stick_center()
+	_base.rect_position = c - _base.rect_size * 0.5
+	_knob.rect_position = c + _stick_vec * STICK_R - _knob.rect_size * 0.5
 
 
+## Push → walk: nothing inside the dead zone, then smoothly from zero up to full speed at the rim.
 func _apply_stick() -> void:
 	var v = _stick_vec
-	if v.length() < 0.12:
+	var l = v.length()
+	if l < STICK_DEAD:
 		v = Vector2.ZERO
+	else:
+		v = v / l * min(1.0, (l - STICK_DEAD) / (1.0 - STICK_DEAD))
 	_set_axis("move_right", max(v.x, 0.0))
 	_set_axis("move_left", max(-v.x, 0.0))
 	_set_axis("move_back", max(v.y, 0.0))
@@ -277,10 +270,8 @@ func _process(_d: float) -> void:
 	var show = not world.dying and not world.my_out and not world.paused and (world.player == null or world.player.controls)
 	_base.visible = show
 	_knob.visible = show
-	if not show and (_stick_id != -1 or _stick_lost != 0):
+	if not show and (_stick_id != -1 or _stick_vec != Vector2.ZERO):
 		_drop_stick()
-	elif _stick_id == -1 and _stick_lost != 0 and OS.get_ticks_msec() - _stick_lost > _stick_grace:
-		_drop_stick()             # it really was let go
 	_btn_e.visible = world.hud.prompt_box.visible
 	for b in _buttons:
 		if b != _btn_e:

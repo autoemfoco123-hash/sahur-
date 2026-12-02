@@ -171,6 +171,9 @@ func _event(act: String) -> void:
 	var net = _net()
 	var w = net.world
 	print("[", pname, "] event ", act)
+	if act == "lobbycp":
+		print("[", pname, "] lobbycp state=%d level=%s part=%d name=%s" % [net.state, net.level_id, net.cp_part, net.level_name()])
+		return
 	if act.begins_with("shot"):
 		var img := root.get_texture().get_data()
 		img.flip_y()

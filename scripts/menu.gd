@@ -21,6 +21,9 @@ var _info_t = 0.0
 var lan_list: VBoxContainer
 var lobby_title: Label
 var lobby_info: Label
+var cp_box: HBoxContainer
+var cp_label: Label
+var cp_reset: Button
 var lobby_players: VBoxContainer
 var chat_label: Label
 var chat_field: LineEdit
@@ -193,6 +196,15 @@ func _build_ui() -> void:
 	lobby_box.add_child(code_label)
 	lobby_info = UI.label("", 13, UI.SOFT)
 	lobby_box.add_child(lobby_info)
+	# where the next round starts: the team's checkpoint (the deepest door it got to)
+	cp_box = HBoxContainer.new()
+	cp_box.add_constant_override("separation", 16)
+	lobby_box.add_child(cp_box)
+	cp_label = UI.label("", 18, UI.AMBER, "medium")
+	cp_box.add_child(cp_label)
+	cp_reset = UI.button("start over", self, "_cp_reset", [], 15)
+	cp_box.add_child(cp_reset)
+	cp_box.visible = false
 	# one run, every sector in a row: each exit door opens into the next one
 	var route = PoolStringArray()
 	for l in Game.LEVELS:
@@ -381,12 +393,19 @@ func _on_countdown(n: int) -> void:
 		status.text = "countdown cancelled"
 
 
+## The host throws the checkpoint away: the next round starts at the very beginning.
+func _cp_reset() -> void:
+	if not Net.is_server():
+		return
+	Net.level_id = "0"
+	Net.cp_part = 0
+	Net._sync()
+
+
 ## The line under the code: who is here, and (joined) how good the connection is.
 func _lobby_info() -> void:
 	if Net.is_server():
 		lobby_info.text = ("your ip: %s  ·  udp %d  ·  %d/%d operatives" % [", ".join(PoolStringArray(Net.local_ips())), Net.PORT, Net.players.size(), Net.MAX_PLAYERS]).to_lower()
-		if Net.level_id != "0":
-			lobby_info.text += "  ·  starts at " + Net.level_name()
 	else:
 		var conn = ""
 		if Net.ping_ms >= 0:
@@ -407,6 +426,11 @@ func _refresh_lobby() -> void:
 	else:
 		code_label.text = ""
 	_lobby_info()
+	cp_box.visible = Net.level_id != "0"
+	if cp_box.visible:
+		var part = ("  ·  job %d/5" % Net.cp_part) if Net.level_id == "4" and Net.cp_part > 1 else ""
+		cp_label.text = ("checkpoint  ·  " + Net.level_name() + part).to_lower()
+		cp_reset.visible = Net.is_server()
 	for c in lobby_players.get_children():
 		c.queue_free()
 	var ids = Net.players.keys()
