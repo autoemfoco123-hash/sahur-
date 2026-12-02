@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>sahur · privacidade</title>
+<meta name="description" content="política de privacidade do jogo sahur (android, pc, mac, linux) · privacy policy">
+<meta name="theme-color" content="#0a0a09">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a09;
+    --panel: #121210;
+    --ink: rgba(255, 252, 240, 0.94);
+    --soft: rgba(255, 252, 240, 0.66);
+    --faint: rgba(255, 252, 240, 0.38);
+    --line: rgba(255, 252, 240, 0.1);
+    --amber: #ffc740;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 300;
+    -webkit-font-smoothing: antialiased; line-height: 1.65; overflow-x: hidden;
+  }
+  a { color: var(--amber); text-underline-offset: 3px; }
+  ::selection { background: var(--amber); color: #1a1406; }
+  .wrap { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 20px; }
+  header { padding: 56px 0 8px; }
+  .back { color: var(--soft); text-decoration: none; font-size: 15px; }
+  .back:hover { color: var(--ink); }
+  h1 { font-weight: 200; font-size: clamp(44px, 9vw, 76px); letter-spacing: -0.03em; margin: 18px 0 4px; line-height: 1.02; }
+  .sub { color: var(--soft); margin: 0 0 8px; }
+  .date { color: var(--faint); font-size: 14px; margin: 0; }
+  nav.lang { display: flex; gap: 10px; margin: 26px 0 8px; flex-wrap: wrap; }
+  nav.lang a { color: var(--ink); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+  nav.lang a:hover { border-color: var(--amber); }
+  section { border-top: 1px solid var(--line); padding: 30px 0 10px; margin-top: 26px; }
+  h2 { font-weight: 300; font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h3 { font-weight: 500; font-size: 16px; margin: 26px 0 6px; color: var(--ink); }
+  p, li { color: var(--soft); font-size: 16px; }
+  ul { padding-left: 20px; }
+  li { margin: 4px 0; }
+  strong { color: var(--ink); font-weight: 500; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px 20px; margin: 18px 0; }
+  footer { color: var(--faint); font-size: 14px; padding: 40px 0 56px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="back" href="./">‹ sahur</a>
+    <h1>privacidade</h1>
+    <p class="sub">política de privacidade do jogo <strong>sahur</strong>, de epikdata · privacy policy</p>
+    <p class="date">atualizada em 2 de dezembro de 2026 · last updated december 2, 2026</p>
+    <nav class="lang"><a href="#pt">português</a><a href="#en">english</a></nav>
+  </header>
+
+  <section id="pt" lang="pt-br">
+    <h2>português</h2>
+    <div class="box">
+      <p><strong>resumo:</strong> o sahur não tem conta, login, anúncios, compras, rastreamento nem análise de uso. o desenvolvedor não recebe nem guarda nenhum dado seu. só o que você manda numa partida multiplayer (seu apelido, o chat e o que acontece no jogo) passa pela internet, até os outros jogadores.</p>
+    </div>
+
+    <h3>o que fica no seu aparelho</h3>
+    <ul>
+      <li>as configurações (volume, gráficos, sensibilidade), o apelido que você digitou, o último ip usado e o checkpoint da sua descida.</li>
+      <li>isso fica só no aparelho e é apagado quando você desinstala o jogo.</li>
+    </ul>
+
+    <h3>o que sai do aparelho no multiplayer</h3>
+    <ul>
+      <li>quando você hospeda ou entra numa partida, o jogo envia aos outros jogadores da sala o <strong>apelido</strong> que você escolheu, as <strong>mensagens do chat</strong> e os dados da partida (posição, ações e pontos).</li>
+      <li>para ligar os aparelhos, o endereço <strong>ip</strong> do seu aparelho fica visível para os outros jogadores da sala.</li>
+      <li>salas por código de 6 dígitos passam por servidores mqtt públicos de terceiros (emqx, hivemq e eclipse mosquitto), por websocket com criptografia (wss). o jogo também pergunta o seu endereço público a servidores stun públicos (google e cloudflare) para tentar uma ligação direta entre os aparelhos.</li>
+      <li>esses serviços são de terceiros, com as próprias políticas de privacidade. o sahur não guarda nada neles: as mensagens só são repassadas, na hora, aos jogadores da sala.</li>
+      <li>a ligação direta entre os aparelhos durante a partida não é criptografada. <strong>não escreva dados pessoais no chat.</strong></li>
+      <li>na mesma rede wi-fi, o jogo anuncia e procura partidas na rede local.</li>
+    </ul>
+
+    <h3>permissões no android</h3>
+    <ul>
+      <li>internet, estado da rede e do wi-fi, multicast (achar partidas na rede local), manter a tela ligada e vibração (nos sustos). o jogo não usa câmera, microfone, localização, contatos nem arquivos.</li>
+    </ul>
+
+    <h3>crianças</h3>
+    <ul>
+      <li>o sahur é um jogo de terror, não é feito para menores de 13 anos e não coleta dados de crianças de propósito.</li>
+    </ul>
+
+    <h3>apagar dados</h3>
+    <ul>
+      <li>como o desenvolvedor não guarda nada, não existe dado seu para apagar do nosso lado. para apagar o que fica no aparelho, desinstale o jogo ou limpe os dados do app nas configurações do android.</li>
+    </ul>
+
+    <h3>mudanças e contato</h3>
+    <ul>
+      <li>se esta política mudar, a nova versão aparece nesta página com a data atualizada.</li>
+      <li>dúvidas: abra um chamado em <a href="https://github.com/autoemfoco123-hash/sahur-/issues">github.com/autoemfoco123-hash/sahur-/issues</a>.</li>
+    </ul>
+  </section>
+
+  <section id="en" lang="en">
+    <h2>english</h2>
+    <div class="box">
+      <p><strong>in short:</strong> sahur has no accounts, logins, ads, purchases, tracking or analytics. the developer does not receive or keep any of your data. only what you send in a multiplayer match (your nickname, chat and what happens in the game) travels over the internet, to the other players.</p>
+    </div>
+
+    <h3>what stays on your device</h3>
+    <ul>
+      <li>your settings (volume, graphics, sensitivity), the nickname you typed, the last ip you joined and your run's checkpoint.</li>
+      <li>they stay on the device and are removed when you uninstall the game.</li>
+    </ul>
+
+    <h3>what leaves your device in multiplayer</h3>
+    <ul>
+      <li>when you host or join a match, the game sends the other players in the room the <strong>nickname</strong> you chose, your <strong>chat messages</strong> and match data (position, actions and points).</li>
+      <li>to connect the devices, your device's <strong>ip address</strong> is visible to the other players in the room.</li>
+      <li>rooms joined with a 6-digit code go through public third-party mqtt brokers (emqx, hivemq and eclipse mosquitto) over an encrypted websocket (wss). the game also asks public stun servers (google and cloudflare) for your public address, to try a direct connection between devices.</li>
+      <li>these are third-party services with their own privacy policies. sahur stores nothing on them: messages are only passed on, in real time, to the players in the room.</li>
+      <li>the direct connection between devices during a match is not encrypted. <strong>do not type personal information in the chat.</strong></li>
+      <li>on the same wi-fi network, the game announces and looks for matches on the local network.</li>
+    </ul>
+
+    <h3>android permissions</h3>
+    <ul>
+      <li>internet, network and wi-fi state, multicast (finding matches on the local network), keeping the screen on and vibration (for the scares). the game does not use the camera, microphone, location, contacts or files.</li>
+    </ul>
+
+    <h3>children</h3>
+    <ul>
+      <li>sahur is a horror game, it is not made for children under 13 and does not knowingly collect data from children.</li>
+    </ul>
+
+    <h3>deleting data</h3>
+    <ul>
+      <li>the developer keeps nothing, so there is no data of yours to delete on our side. to remove what is on your device, uninstall the game or clear the app's data in android settings.</li>
+    </ul>
+
+    <h3>changes and contact</h3>
+    <ul>
+      <li>if this policy changes, the new version will be on this page with an updated date.</li>
+      <li>questions: open an issue at <a href="https://github.com/autoemfoco123-hash/sahur-/issues">github.com/autoemfoco123-hash/sahur-/issues</a>.</li>
+    </ul>
+  </section>
+
+  <footer>made by epikdata · <a href="./">sahur</a></footer>
+</div>
+</body>
+</html>
