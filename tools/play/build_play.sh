@@ -40,6 +40,9 @@ echo "$VER" >"$W/android/.build_version"
 touch "$W/android/.gdignore"
 sed -i -E "s/(compileSdk +: )[0-9]+/\136/; s/(targetSdk +: )[0-9]+/\136/; s/(buildTools +: )'[^']*'/\1'36.0.0'/" "$W/android/build/config.gradle"
 printf '\nandroid.suppressUnsupportedCompileSdk=36\n' >>"$W/android/build/gradle.properties"
+# android 16 lets apps rotate freely on tablets unless they say they are a game
+sed -i 's/android:isGame="true"/android:isGame="true" android:appCategory="game"/' "$W/android/build/AndroidManifest.xml"
+grep -q 'android:appCategory="game"' "$W/android/build/AndroidManifest.xml" || { echo "could not mark the app as a game"; exit 1; }
 grep -E 'compileSdk|targetSdk|buildTools' "$W/android/build/config.gradle" | head -3
 
 # the Play preset: the Android preset, as a signed gradle AAB with the upload key
