@@ -40,6 +40,7 @@ var view_far = 0.0          # a sector too big for potato's short view distance 
 var revive_after = 25.0     # a fallen operative is sent back in at this sector's door after this
                             # long, as long as somebody is still standing (Net)
 var ending_text = ""        # what you read when the run ends here
+var epilogue = false        # the last sector: the run ends with the final cutscene and the credits
 var chalk = Color(0.9, 1.0, 0.9)   # colour of the hush marks on walls and floors
 var wall_blockers = []      # spots on walls taken by something (hotel doors): no writing there
 var missions = []           # [{id, text, goal, progress, done, fmt}] (team missions; the door opens when all are done)

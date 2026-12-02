@@ -292,7 +292,8 @@ func build() -> void:
 		k.dormant = 1e9
 		k.reach_y = 30.0           # (nobody down in the relay room is theirs)
 		keys.append(k)
-	ending_text = "the mechanism pulled you back out of 2011.\nkaseoh stayed on jupiter, by the lander, with the emergency rifle,\nholding the door for you. forrest, joe, darren and mateo never left.\n\nthe keyscient went back down into the clouds. it is still learning faces.\nmateo's notes say earth is next.\n\n(a fan parody of the 2011 jupiter incident meme.\nthe streamers named here are real people, and they are fine.)"
+	ending_text = "the mechanism pulled you back out of 2011.\nkaseoh stayed on jupiter, by the lander, with the emergency rifle,\nholding the door for you. forrest, joe, darren and mateo never left.\n\nthe keyscient went back down into the clouds. it is still learning faces.\nmateo's notes say earth is next.\n\n(a fan parody of the 2011 jupiter incident meme.\nall characters are fictional.)"
+	epilogue = true
 	if world.headless:
 		return
 	note(Vector3(origin.x + 3.0, 0.0, _room_z - 3.6), "hush · relay room · sector 4\n\nthe mechanism was found in pieces under the field.\nwe put it back together. it would not stop talking about jupiter.\n\nit has a plate. stand on it and you are somewhere else. somewhen else.\nwe sent a drone. it came back with one photo: clouds, a key, and a date. 2011.\n\nlisten to it. then go.")

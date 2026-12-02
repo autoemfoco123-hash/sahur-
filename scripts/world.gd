@@ -16,6 +16,7 @@ const Ragdoll = preload("res://scripts/ragdoll.gd")
 const MAX_CORPSES = 6
 const Avatar = preload("res://scripts/avatar.gd")
 const TouchControls = preload("res://scripts/touch_controls.gd")
+const Ending = preload("res://scripts/ending.gd")
 
 var rng = RandomNumberGenerator.new()
 var nav
@@ -1473,6 +1474,11 @@ func complete() -> void:
 	Audio.play("ding", -2.0)
 	Audio.play("transition", -2.0)
 	var tw = hud.fade(1.0, 1.6)
+	if my_sector < levels.size() and levels[my_sector].epilogue:
+		# the last sector: the final cutscene and the credits (they sit on the root, so a round
+		# that ends under them in multiplayer doesn't cut them off)
+		tw.tween_callback(self, "_the_end")
+		return
 	tw.tween_callback(self, "_ending")
 	if Net.active():
 		tw.tween_interval(5.0)
@@ -1490,6 +1496,16 @@ func _ending() -> void:
 	if my_sector < levels.size() and levels[my_sector].ending_text != "":
 		txt = levels[my_sector].ending_text
 	hud.death("you made it out", txt, UI.WHITE)
+
+
+func _the_end() -> void:
+	hud.show_stats(false)
+	Audio.stop_ambient(1.5)
+	var e = Ending.new()
+	e.setup(self)
+	get_tree().root.add_child(e)
+	# alone: back to the menu after the credits. In a crew: watch the others (if they're still in)
+	e.connect("finished", self, "_begin_spectate" if Net.active() else "_to_menu")
 
 
 func _to_menu() -> void:
