@@ -141,11 +141,11 @@ const ROOM_ENV = {
 	"tint": Vector3(1.0, 1.0, 1.02), "contrast": 1.05, "saturation": 0.95,
 }
 const JUPITER_ENV = {
-	"sky": "res://textures/sky_jupiter.png", "sky_contribution": 0.5,
-	"ambient": Color(1.0, 0.8, 0.6), "ambient_energy": 0.6,
-	"fog_color": Color(0.76, 0.55, 0.36), "fog_begin": 25.0, "fog_end": 320.0, "fog_curve": 1.3,
-	"fog_sun_color": Color(1.0, 0.82, 0.6), "fog_sun_amount": 0.25,
-	"tint": Vector3(1.04, 0.99, 0.92), "contrast": 1.06, "saturation": 1.0,
+	"sky": "res://textures/sky_jupiter.png", "sky_contribution": 0.65,
+	"ambient": Color(1.0, 0.88, 0.76), "ambient_energy": 0.72,
+	"fog_color": Color(0.84, 0.62, 0.42), "fog_begin": 45.0, "fog_end": 380.0, "fog_curve": 1.4,
+	"fog_sun_color": Color(1.0, 0.84, 0.62), "fog_sun_amount": 0.4,
+	"tint": Vector3(1.03, 1.0, 0.95), "contrast": 1.1, "saturation": 1.05,
 }
 
 var khaby
@@ -164,6 +164,8 @@ var _lines = []                # every machine: radio lines to show [start ms, w
 var _line_on = -1
 var _where = ""                # the local operative: "room" / "jupiter"
 var _jsun: DirectionalLight
+var _jfill: DirectionalLight
+var _lamp_m: Material
 var _lamps = []
 var _blackout = 0.0
 var _bolt_t = 12.0
@@ -351,11 +353,15 @@ func _build_deck() -> void:
 	var show = not world.headless
 	var c = _deck(Vector2.ZERO)
 	var metal = Mats.std(Color(0.46, 0.44, 0.42), 0.6, 0.5)
+	var plate = Mats.std(Color(0.86, 0.86, 0.88), 0.55, 0.4)
 	if show:
 		metal.albedo_texture = Mats.noise_tex()
 		metal.uv1_triplanar = true
 		metal.uv1_scale = Vector3.ONE / 9.0
-	Geo.solid(geo, Vector3(DECK, 1.2, DECK), c + Vector3(0, -0.6, 0), metal, null, show)
+		plate.albedo_texture = load("res://textures/deck_plate.png")
+		plate.uv1_triplanar = true
+		plate.uv1_scale = Vector3.ONE / 3.0       # 512 px = 3 m: two welded panels each way
+	Geo.solid(geo, Vector3(DECK, 1.2, DECK), c + Vector3(0, -0.6, 0), plate, null, show)
 	# railings all round, except the corner by the crash site (torn off)
 	var rail_m = Mats.std(Color(0.3, 0.29, 0.28), 0.5, 0.6)
 	var h = DECK * 0.5
@@ -378,6 +384,9 @@ func _build_deck() -> void:
 					var u = sg[0] + seg_len * k / max(posts, 1)
 					var pp = Vector2(u, s[0].y) if along_x else Vector2(s[0].x, u)
 					Models.part(geo, Models.box(Vector3(0.1, 1.2, 0.1)), rail_m, _deck(pp, 0.6))
+					if k % 3 == 1:
+						# a work lamp on every third post: warm points along the edge of the deck
+						Models.part(geo, Models.box(Vector3(0.16, 0.1, 0.16)), _rail_lamp_mat(), _deck(pp, 1.25))
 	# the hab dome: the crew's shelter
 	var hab = _deck(HAB)
 	var hb = StaticBody.new()
@@ -406,6 +415,12 @@ func _build_deck() -> void:
 	if not show:
 		return
 	_deck_visuals(metal, rail_m)
+
+
+func _rail_lamp_mat() -> Material:
+	if _lamp_m == null:
+		_lamp_m = Mats.glow(Color(1.0, 0.74, 0.4), 2.2)
+	return _lamp_m
 
 
 func _deck_visuals(metal: Material, rail_m: Material) -> void:
@@ -521,11 +536,19 @@ func _deck_visuals(metal: Material, rail_m: Material) -> void:
 	# the far sun (only lights anything while you are up there)
 	_jsun = DirectionalLight.new()
 	_jsun.light_color = Color(1.0, 0.86, 0.68)
-	_jsun.light_energy = 0.9
+	_jsun.light_energy = 1.2
 	_jsun.shadow_enabled = int(Game.settings.gfx) >= 2
 	geo.add_child(_jsun)
 	_jsun.rotation_degrees = Vector3(-40, 140, 0)
 	_jsun.visible = false
+	# the cold side: what the sky gives back, opposite the sun (no shadow, just shape)
+	_jfill = DirectionalLight.new()
+	_jfill.light_color = Color(0.62, 0.72, 0.95)
+	_jfill.light_energy = 0.32
+	_jfill.light_specular = 0.2
+	geo.add_child(_jfill)
+	_jfill.rotation_degrees = Vector3(-25, -40, 0)
+	_jfill.visible = false
 	# the cloud deck far below, drifting
 	var cm = ShaderMaterial.new()
 	var sh = Shader.new()
@@ -635,6 +658,7 @@ func _place_look() -> void:
 		world.set_dust(0)
 		if _jsun:
 			_jsun.visible = true
+			_jfill.visible = true
 	else:
 		world.override_env(ROOM_ENV, 0.3)
 		ambient("amb_cold", -12.0, "", -30.0)
@@ -642,6 +666,7 @@ func _place_look() -> void:
 		player().step_sound = "step_concrete"
 		if _jsun:
 			_jsun.visible = false
+			_jfill.visible = false
 
 
 # ------------------------------------------------------------------ the server's story
@@ -1099,6 +1124,7 @@ func _process(delta: float) -> void:
 	var dark = _blackout > 0.0
 	if _jsun:
 		_jsun.visible = not dark
+		_jfill.visible = not dark
 	for l in _lamps:
 		Geo.lamp_set_on(l, not dark and randf() > 0.004)
 	_bolt_t -= delta
@@ -1129,7 +1155,7 @@ func _process(delta: float) -> void:
 
 func _unbolt() -> void:
 	if _jsun:
-		_jsun.light_energy = 0.9
+		_jsun.light_energy = 1.2
 
 
 func _teleport() -> void:
@@ -2173,7 +2199,10 @@ func _ensure_ui() -> void:
 		return
 	_ui = CanvasLayer.new()
 	_ui.layer = 57
-	world.add_child(_ui)
+	# beside the hud, at full resolution (the world sits in the low-res 3d viewport on potato:
+	# a layer in there came out twice the size and in the wrong place, over the hud)
+	var host = world.hud.get_parent() if world.hud and world.hud.get_parent() else world
+	host.add_child(_ui)
 	_ui_flash = TextureRect.new()
 	_ui_flash.texture = load("res://textures/keyscient_face.png")
 	_ui_flash.expand = true

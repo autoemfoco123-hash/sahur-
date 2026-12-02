@@ -26,6 +26,20 @@ var _j = {}
 var _ph = 0.0
 var _t = 0.0
 var _helmet: Spatial
+var _w := 0.0                 # how much of the walk is on (smoothed)
+var _hip_y := 0.95            # the pelvis height that keeps the lower foot on the deck
+var _prev_yaw := 0.0
+var _yaw_rate := 0.0
+var _talk_k := 0.0            # the hand up at the helmet's radio
+var _look := Vector2.ZERO     # head yaw / pitch, smoothed
+var _prev_q := [0.0, 0.5]     # each leg's gait phase last frame (footsteps on heel strike)
+
+# the leg, in metres: hip -> knee -> ankle -> sole (operative_model.gd: they add up to HIP_Y)
+const THIGH := 0.45
+const SHIN := 0.42
+const SOLE := 0.08
+const HEEL := 0.09            # the boot behind and in front of the ankle
+const TOE := 0.18
 
 
 func _init() -> void:
@@ -50,6 +64,22 @@ func _rig(headless: bool) -> void:
 	if headless or _j.get("head") == null:
 		return
 	whiten(model, {})
+	# an ankle for each boot (the model has none): the sole can stay flat on the deck
+	for sname in ["L", "R"]:
+		var knee: Spatial = _j.get("knee" + sname)
+		if knee == null or knee.get_node_or_null("ankle" + sname):
+			continue
+		var ankle = Spatial.new()
+		ankle.name = "ankle" + sname
+		ankle.translation = Vector3(0, -SHIN, 0)
+		knee.add_child(ankle)
+		for c in knee.get_children():
+			if c is MeshInstance and c.translation.y < -0.4:
+				var tr = c.translation
+				knee.remove_child(c)
+				ankle.add_child(c)
+				c.translation = tr - ankle.translation
+		_j["ankle" + sname] = ankle
 	# a round helmet over the head, a gold visor in front
 	_helmet = Spatial.new()
 	_j.head.add_child(_helmet)
@@ -232,27 +262,31 @@ func take(helmet_at := Vector3.INF, helmet_yaw := 0.0, leave_helmet := true) -> 
 
 ## Down on the right knee, the left foot forward, bowed over what is in front of him.
 func _kneel_pose(k: float, nod: float) -> void:
+	# down on the right knee, the left foot forward and flat, the hands resting on the left knee
 	var hy = OperativeModel.HIP_Y - 0.44 * k
 	_j.hips.translation.y = hy
 	_j.hips.rotation = Vector3.ZERO
-	_j.torso.rotation = Vector3(-0.22 * k + sin(_t * 1.3) * 0.012, 0, 0)
-	_j.head.rotation = Vector3(head_down * k + nod, sin(_t * 0.4) * 0.04, 0)
-	for side in [0, 1]:
-		var s = "L" if side == 0 else "R"
+	var breath = sin(_t * 1.25) * 0.014
+	_j.torso.rotation = Vector3(-0.2 * k + breath, 0, 0)
+	_j.head.rotation = Vector3(-(head_down * k + nod), sin(_t * 0.4) * 0.04, 0)
+	var pose = {
+		"L": {"hip": 1.45, "knee": -1.45, "ankle": 0.0, "arm": 0.55, "elbow": 0.75, "z": -0.1},
+		"R": {"hip": -0.05, "knee": -1.55, "ankle": -0.5, "arm": 0.35, "elbow": 0.95, "z": 0.08},
+	}
+	for s in ["L", "R"]:
+		var p = pose[s]
 		var leg: Spatial = _j.get("leg" + s)
-		var knee: Spatial = _j.get("knee" + s)
-		var arm: Spatial = _j.get("arm" + s)
-		var elbow: Spatial = _j.get("elbow" + s)
 		if leg:
 			leg.translation.y = hy
-			leg.rotation.x = (-1.45 if side == 0 else -0.05) * k
-		if knee:
-			knee.rotation.x = (1.45 if side == 0 else 1.55) * k
-		if arm:
-			arm.rotation.x = -0.75 * k
-			arm.rotation.z = (0.1 if side == 0 else -0.1)
-		if elbow:
-			elbow.rotation.x = -0.25 - 0.5 * k
+			leg.rotation = Vector3(p.hip * k, 0, 0)
+		if _j.get("knee" + s):
+			_j["knee" + s].rotation.x = p.knee * k
+		if _j.get("ankle" + s):
+			_j["ankle" + s].rotation.x = p.ankle * k
+		if _j.get("arm" + s):
+			_j["arm" + s].rotation = Vector3(p.arm * k + breath * 0.5, 0, p.z)
+		if _j.get("elbow" + s):
+			_j["elbow" + s].rotation.x = 0.3 + (p.elbow - 0.3) * k
 
 
 func net_state() -> int:
@@ -267,52 +301,152 @@ func apply_net_state(s: int) -> void:
 
 
 # ------------------------------------------------------------------ body language
+## A bump around phase c (0..1, wrapping), width w.
+static func _bump(q: float, c: float, w: float) -> float:
+	var d = fposmod(q - c + 0.5, 1.0) - 0.5
+	return exp(-(d / w) * (d / w))
+
+
+## One leg at gait phase q (0 = heel strike, ~0.6 = toe off, swing after): hip flexion, knee
+## flexion and the foot's angle to the deck (+ toe up). A heavy suit: shorter swing, stiff
+## ankles, a flat-footed stance.
+func _leg_angles(q: float, run: float) -> Vector3:
+	var hip = (0.30 + 0.12 * run) * cos(TAU * (q - 0.02)) + 0.05
+	var knee = 0.06 + 0.22 * _bump(q, 0.12, 0.07) + (0.95 + 0.4 * run) * _bump(q, 0.72, 0.12)
+	var foot = 0.22 * _bump(q, 0.98, 0.05) - 0.5 * _bump(q, 0.58, 0.06) + 0.12 * _bump(q, 0.8, 0.08)
+	return Vector3(hip, knee, foot)
+
+
+## Where a sole's lowest point is, below the hip pivot (forward kinematics, metres, + up).
+func _sole_low(hip: float, knee: float, foot: float) -> float:
+	var shin = hip - knee                       # the shin's angle from straight down
+	var ay = -THIGH * cos(hip) - SHIN * cos(shin)
+	var heel = -HEEL * sin(foot) - SOLE * cos(foot)
+	var toe = TOE * sin(foot) - SOLE * cos(foot)
+	return ay + min(heel, toe)
+
+
 func _animate(delta: float, spd: float) -> void:
 	_t += delta
 	if talking > 0.0:
 		talking -= delta
 	if _j.get("hips") == null:
 		return
-	var w = clamp(spd / 3.0, 0.0, 1.0)
-	if spd > 0.15:
-		_ph += spd / 1.45 * TAU * delta
-	var sw = sin(_ph)
-	_j.hips.translation.y = OperativeModel.HIP_Y - abs(cos(_ph)) * 0.035 * w + 0.015 + sin(_t * 1.7) * 0.004
-	_j.hips.rotation = Vector3(0, sw * 0.08 * w, 0)
-	_j.torso.rotation = Vector3(-0.06 * w + sin(_t * 1.1) * 0.015, -sw * 0.1 * w, 0)
-	var nod = sin(_t * 9.0) * 0.06 if talking > 0.0 else 0.0
-	_j.head.rotation = Vector3(nod + sin(_t * 0.8) * 0.03, sin(_t * 0.5) * 0.08, 0)
+	# turning on the spot shuffles the feet
+	var yaw = rotation.y
+	var dy = wrapf(yaw - _prev_yaw, -PI, PI)
+	_prev_yaw = yaw
+	_yaw_rate = lerp(_yaw_rate, dy / max(delta, 0.001), clamp(delta * 8.0, 0.0, 1.0))
+	var step_spd = max(spd, clamp(abs(_yaw_rate) * 0.45, 0.0, 0.7))
+	_w = move_toward(_w, clamp(step_spd / 1.1, 0.0, 1.0), delta * 3.5)
+	var run = smoothstep(2.6, 3.6, spd)
+	var stride = clamp(0.9 + 0.32 * step_spd, 1.0, 2.1)
+	if step_spd > 0.05:
+		_ph = fposmod(_ph + step_spd / stride * delta, 1.0)
+	var w = _w
+	var nod = sin(_t * 8.0) * 0.035 if talking > 0.0 else 0.0
 	kneel = move_toward(kneel, kneel_to, delta * 0.7)
 	if kneel > 0.001:
 		_kneel_pose(smoothstep(0.0, 1.0, kneel), nod)
 		return
-	aim = max(0.0, aim - delta)
-	_aim_k = move_toward(_aim_k, 1.0 if armed and aim > 0.0 else 0.0, delta * 3.0)
+	# standing: the weight drifts from one leg to the other, slowly; the chest rises and falls
+	var shift = (sin(_t * 0.37) + 0.6 * sin(_t * 0.23 + 1.7)) / 1.6
+	var breath = sin(_t * 1.5)
+	var lows = []
+	var angles = {}
 	for side in [0, 1]:
 		var s = "L" if side == 0 else "R"
-		var ph = _ph + (0.0 if side == 0 else PI)
+		var q = fposmod(_ph + (0.0 if side == 0 else 0.5), 1.0)
+		var walk = _leg_angles(q, run)
+		# idle: the loaded leg straight, the other one soft at the knee
+		var ld = clamp(shift * (1.0 if side == 0 else -1.0), 0.0, 1.0)
+		var idle = Vector3(0.02, 0.05 + 0.16 * (1.0 - ld), 0.0)
+		var a = idle.linear_interpolate(walk, w)
+		angles[s] = a
+		lows.append(_sole_low(a.x, a.y, a.z))
+		# footsteps: the heel comes down
+		if w > 0.35 and _prev_q[side] > 0.85 and q < 0.15:
+			_footstep(s)
+		_prev_q[side] = q
+	# the pelvis sits so the lower sole touches the deck: the walk's bob comes out of that
+	var want = -min(lows[0], lows[1])
+	_hip_y = lerp(_hip_y, want, clamp(delta * 18.0, 0.0, 1.0))
+	var p = TAU * _ph
+	_j.hips.translation.y = _hip_y + 0.0
+	_j.hips.rotation = Vector3(0.0, 0.07 * sin(p) * w, (0.035 * sin(p) * w) + 0.03 * shift * (1.0 - w))
+	var lean = -(0.05 + 0.04 * clamp(spd / 3.0, 0.0, 1.0) + 0.08 * run) * w - 0.035
+	_j.torso.rotation = Vector3(lean + breath * 0.012, -0.09 * sin(p) * w, -0.03 * sin(p) * w - 0.02 * shift * (1.0 - w))
+	for s in ["L", "R"]:
+		var a: Vector3 = angles[s]
 		var leg: Spatial = _j.get("leg" + s)
-		var knee: Spatial = _j.get("knee" + s)
+		if leg:
+			leg.translation.y = _hip_y
+			leg.rotation = Vector3(a.x, 0, (-0.035 if s == "L" else 0.035))
+		if _j.get("knee" + s):
+			_j["knee" + s].rotation.x = -a.y
+		if _j.get("ankle" + s):
+			_j["ankle" + s].rotation.x = clamp(a.z - (a.x - a.y), -0.7, 0.6)
+	# arms: a bulky suit holds them a little out; they swing against the legs, a beat late
+	for side in [0, 1]:
+		var s = "L" if side == 0 else "R"
+		var q = fposmod(_ph + (0.0 if side == 0 else 0.5) - 0.04, 1.0)
+		var swing = -(0.24 + 0.2 * run) * cos(TAU * q) * w
 		var arm: Spatial = _j.get("arm" + s)
 		var elbow: Spatial = _j.get("elbow" + s)
-		if leg:
-			leg.rotation.x = sin(ph) * 0.5 * w
-		if knee:
-			knee.rotation.x = max(0.0, -sin(ph + 0.6)) * 0.8 * w
 		if arm:
-			arm.rotation.x = -sin(ph) * 0.4 * w + (0.25 * sin(_t * 7.0 + side) if talking > 0.0 and side == 1 else 0.0)
-			arm.rotation.z = (0.08 if side == 0 else -0.08)
+			arm.rotation = Vector3(0.07 + swing + breath * 0.008, 0, (-0.15 if side == 0 else 0.15) + breath * 0.006 * (-1.0 if side == 0 else 1.0))
 		if elbow:
-			elbow.rotation.x = -0.25 - 0.2 * w
-	# the rifle up at the shoulder (both arms forward), or a hand up: goodbye
+			elbow.rotation.x = 0.3 + max(0.0, swing) * 0.5 + 0.45 * run
+	# the head stays level and looks at whoever is close (or around, slowly)
+	var look = _look_target()
+	_look = _look.linear_interpolate(look, clamp(delta * 3.0, 0.0, 1.0))
+	_j.head.rotation = Vector3(-_j.torso.rotation.x * 0.75 + _look.y - nod, _look.x - _j.torso.rotation.y, -_j.torso.rotation.z)
+	# talking on the radio: the left hand up at the side of the helmet, on the button
+	_talk_k = move_toward(_talk_k, 1.0 if talking > 0.0 and not armed else 0.0, delta * 3.0)
+	if _talk_k > 0.01 and _j.get("armL"):
+		var k = smoothstep(0.0, 1.0, _talk_k)
+		_j.armL.rotation = _j.armL.rotation.linear_interpolate(Vector3(2.3, 0.8, 0.3), k)
+		_j.elbowL.rotation.x = lerp(_j.elbowL.rotation.x, 2.0, k)
+	# the rifle up at the shoulder: both forearms along the barrel, forward
+	aim = max(0.0, aim - delta)
+	_aim_k = move_toward(_aim_k, 1.0 if armed and aim > 0.0 else 0.0, delta * 3.0)
 	if _aim_k > 0.01:
-		var k = _aim_k
-		_j.armR.rotation = _j.armR.rotation.linear_interpolate(Vector3(-1.5, 0, -0.05), k)
-		_j.elbowR.rotation.x = lerp(_j.elbowR.rotation.x, -0.1, k)
-		_j.armL.rotation = _j.armL.rotation.linear_interpolate(Vector3(-1.3, 0, -0.5), k)
-		_j.elbowL.rotation.x = lerp(_j.elbowL.rotation.x, -0.55, k)
-		_j.head.rotation.x += 0.12 * k
+		var k = smoothstep(0.0, 1.0, _aim_k)
+		_j.armR.rotation = _j.armR.rotation.linear_interpolate(Vector3(1.32, 0.0, 0.1), k)
+		_j.elbowR.rotation.x = lerp(_j.elbowR.rotation.x, 0.25, k)
+		_j.armL.rotation = _j.armL.rotation.linear_interpolate(Vector3(1.2, -0.55, -0.35), k)
+		_j.elbowL.rotation.x = lerp(_j.elbowL.rotation.x, 0.6, k)
+		_j.head.rotation.x -= 0.1 * k
+	# a hand up: goodbye
 	if wave > 0.01:
-		var wv = sin(_t * 6.0) * 0.25
-		_j.armL.rotation = _j.armL.rotation.linear_interpolate(Vector3(-2.75, 0, 0.25 + wv), wave)
-		_j.elbowL.rotation.x = lerp(_j.elbowL.rotation.x, -0.5, wave)
+		var wv = sin(_t * 6.0) * 0.28
+		_j.armL.rotation = _j.armL.rotation.linear_interpolate(Vector3(2.7, 0.0, -0.3 - wv), wave)
+		_j.elbowL.rotation.x = lerp(_j.elbowL.rotation.x, 0.45, wave)
+
+
+## Yaw / pitch for the head: the closest operative within reach on this machine, or a slow look
+## around.
+func _look_target() -> Vector2:
+	var idle = Vector2(sin(_t * 0.21) * 0.3 + sin(_t * 0.53) * 0.12, sin(_t * 0.31) * 0.06)
+	if world == null or world.player == null or not is_instance_valid(world.player):
+		return idle
+	var eye = global_transform.origin + Vector3(0, 1.55, 0)
+	var at: Vector3 = world.player.global_transform.origin + Vector3(0, 1.55, 0)
+	if eye.distance_to(at) > 9.0:
+		return idle
+	var rel = global_transform.basis.xform_inv(at - eye)
+	var yaw = atan2(-rel.x, -rel.z)
+	if abs(yaw) > 1.9:
+		return idle
+	var pitch = atan2(rel.y, Vector2(rel.x, rel.z).length())
+	return Vector2(clamp(yaw, -1.0, 1.0), clamp(pitch, -0.4, 0.4))
+
+
+func _footstep(s: String) -> void:
+	if world == null or world.headless or not is_inside_tree():
+		return
+	var leg: Spatial = _j.get("ankle" + s)
+	var at = leg.global_transform.origin if leg else global_transform.origin
+	if world.player and is_instance_valid(world.player) and world.player.global_transform.origin.distance_to(at) > 16.0:
+		return
+	Audio.play_at("step_metal_%d" % (randi() % 4), at, world, -14.0, rand_range(0.85, 1.0), 16.0)

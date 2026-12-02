@@ -38,6 +38,7 @@ var photo_grade: Label
 var evidence: Label
 var _bars = []
 var _cine_label: Label
+var _cine_box: PanelContainer
 var missions_box: VBoxContainer
 var points_label: Label
 var points_pop: Label
@@ -647,10 +648,14 @@ func set_missions(title: String, ms: Array) -> void:
 		c.queue_free()
 	if ms.empty():
 		return
+	# as wide as the left column allows: long jobs wrap instead of running into the pitch ladder
+	var vp = get_viewport().get_visible_rect().size
+	missions_box.rect_min_size.x = clamp(vp.x * 0.25, 210.0, 360.0)
 	missions_box.add_child(UI.label(("missions · " + title).to_lower(), 14, UI.AMBER, "medium"))
 	for m in ms:
 		var t = LevelBase.mission_text(m)
 		var l = UI.label((("✓  " if m.done else "○  ") + t).to_lower(), 14, UI.GREEN if m.done else UI.WHITE, "medium")
+		l.autowrap = true
 		l.add_color_override("font_color_shadow", Color(0, 0, 0, 0.85))
 		l.add_constant_override("shadow_offset_x", 1)
 		l.add_constant_override("shadow_offset_y", 1)
@@ -705,23 +710,44 @@ func cinematic(on: bool) -> void:
 ## A line of the cutscene, in the bottom bar: who, then what they say.
 func cine_line(who: String, text: String) -> void:
 	if _cine_label == null:
-		_cine_label = UI.label("", 20, UI.WHITE, "light", Label.ALIGN_CENTER)
+		# a soft pill over the middle of the screen: never under the side widgets or the telemetry
+		_cine_box = PanelContainer.new()
+		var st = UI.box(Color(0, 0, 0, 0.46), 14)
+		st.content_margin_left = 18
+		st.content_margin_right = 18
+		st.content_margin_top = 7
+		st.content_margin_bottom = 8
+		_cine_box.add_stylebox_override("panel", st)
+		_cine_box.anchor_left = 0.5
+		_cine_box.anchor_right = 0.5
+		_cine_box.anchor_top = 1.0
+		_cine_box.anchor_bottom = 1.0
+		_cine_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_cine_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_cine_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_cine_box)
+		_cine_label = UI.label("", 19, UI.WHITE, "light", Label.ALIGN_CENTER)
 		_cine_label.autowrap = true
-		_cine_label.valign = Label.VALIGN_CENTER
-		_cine_label.anchor_left = 0.08
-		_cine_label.anchor_right = 0.92
-		_cine_label.anchor_top = 0.89
-		_cine_label.anchor_bottom = 1.0
 		_cine_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_cine_label)
-	_cine_label.raise()
+		_cine_box.add_child(_cine_label)
+	_cine_box.raise()
 	if text == "":
 		_cine_label.text = ""
+		_cine_box.visible = false
 		return
-	_cine_label.text = ("%s   %s" % [who + ":" if who != "" else "", text]).to_lower()
-	_cine_label.modulate.a = 0.0
+	_cine_label.text = ("%s   %s" % [who + ":" if who != "" else "", text]).to_lower().strip_edges()
+	var vp = get_viewport().get_visible_rect().size
+	var maxw = clamp(vp.x * 0.54, 280.0, 880.0)
+	var w = min(_cine_label.get_font("font").get_string_size(_cine_label.text).x + 6.0, maxw)
+	_cine_label.rect_min_size = Vector2(w, 0)
+	_cine_box.margin_left = -w * 0.5 - 18.0
+	_cine_box.margin_right = w * 0.5 + 18.0
+	_cine_box.margin_bottom = -max(66.0, vp.y * 0.135)
+	_cine_box.margin_top = _cine_box.margin_bottom
+	_cine_box.visible = true
+	_cine_box.modulate.a = 0.0
 	var tw = create_tween()
-	tw.tween_property(_cine_label, "modulate:a", 1.0, 0.25)
+	tw.tween_property(_cine_box, "modulate:a", 1.0, 0.25)
 
 
 ## The world tears: jagged red cracks shoot across the screen from the middle, then fade.
