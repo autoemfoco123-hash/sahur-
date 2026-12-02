@@ -245,6 +245,16 @@ func _build_ui() -> void:
 	hint.margin_left = 90
 	hint.margin_top = -30
 	root.add_child(hint)
+	# the credit, bottom right
+	var credit = UI.label("made by epikdata", 16, UI.SOFT, "medium", Label.ALIGN_RIGHT)
+	credit.anchor_left = 1.0
+	credit.anchor_right = 1.0
+	credit.anchor_top = 1.0
+	credit.anchor_bottom = 1.0
+	credit.margin_left = -400
+	credit.margin_right = -40
+	credit.margin_top = -34
+	root.add_child(credit)
 	Net.connect("players_changed", self, "_refresh_lobby")
 	Net.connect("chat", self, "_on_net_chat")
 	Net.connect("message", self, "_on_net_message")
