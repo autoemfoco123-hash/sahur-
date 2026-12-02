@@ -119,7 +119,7 @@ func build() -> void:
 		_beacon_visual(i)
 	if player():
 		Interactable.make(khaby, khaby.global_transform.origin + Vector3(0, 2.1, 0), 1.1, "talk to the mechanism", self, "_talk", [], false)
-	note(at + Vector3(2.2, 0.0, 1.4), "hush · sector 2 · field note\n\nthis one is friendly.\nit doesn't hunt. it doesn't drain you. it explains.\n\nhush file zero: the khaby lame mechanism.\ndo not explain anything to it.\nit will only show you, with both hands,\nhow obvious it was.\n\nthe beacons in the hills are ours. switch them off.\nthen go and talk to it. all of you.")
+	note(at + Vector3(2.2, 0.0, 1.4), "hush · sector 2 · field note\n\nthis one is friendly.\nit doesn't hunt. it doesn't drain you. it explains.\n\nhush file zero: the khaby lane mechanism.\ndo not explain anything to it.\nit will only show you, with both hands,\nhow obvious it was.\n\nthe beacons in the hills are ours. switch them off.\nthen go and talk to it. all of you.")
 
 
 func enter(boot: bool) -> void:

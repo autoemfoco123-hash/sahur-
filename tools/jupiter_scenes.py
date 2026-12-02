@@ -128,7 +128,7 @@ def notes():
 	d.line([(184, 249), (264, 249)], fill=(170, 40, 40), width=2)
 	d.text((60, 262), "earth: under an office.", font=fs, fill=ink)
 	d.text((60, 284), "a door that answers when you shout.", font=fs, fill=ink)
-	d.text((360, 306), "tell caseoh. -m", font=fs, fill=ink)
+	d.text((360, 306), "tell kaseoh. -m", font=fs, fill=ink)
 	a = np.asarray(img).astype(float) / 255.0
 	a += rng.normal(0, 0.02, a.shape)
 	Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.5)).save(os.path.join(TEX, "mateo_notes.png"))

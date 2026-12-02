@@ -110,7 +110,7 @@ static func build() -> Spatial:
 		Models.part(arm, Models.box(Vector3(0.05, 0.05, 0.04)), dark, Vector3(0.03 * side, -ROD, 0))
 		_hand(arm, "l" if side > 0 else "r", Vector3(0.09 * side, -ROD + 0.02, 0))
 	Models.set_layers(root, 1 | Geo.VIS_ACTOR)
-	return Models.finish(root, TOP_Y, "the khaby lame mechanism")
+	return Models.finish(root, TOP_Y, "the khaby lane mechanism")
 
 
 ## A hand cut out of the photo: three thin layers (a little thickness), wrist at the top.

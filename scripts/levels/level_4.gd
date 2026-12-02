@@ -40,33 +40,33 @@ const CRASH = Vector2(23, 23)
 const KEY_SPOTS = [Vector2(2, -2), Vector2(10, -8), Vector2(-6, 8), Vector2(22, 2), Vector2(-14, 3), Vector2(6, 22), Vector2(-4, 24), Vector2(24, -24)]
 const CRATES = [[Vector2(-4, -16), 0.3], [Vector2(6, -4), 1.2], [Vector2(-10, 4), 0.0], [Vector2(0, 14), 0.8], [Vector2(-23, 6), 1.57], [Vector2(12, -24), 0.2]]
 const CREW = [
-	["caseoh", Color(1.0, 0.78, 0.25), Vector2(-13, -15)],
-	["forrest waldron", Color(0.35, 0.8, 1.0), Vector2(16, -15)],
-	["joe bartolozzi", Color(0.55, 1.0, 0.5), Vector2(-16, 12)],
-	["darren watkins jr.", Color(1.0, 0.45, 0.4), Vector2(19.5, 6)],
+	["kaseoh", Color(1.0, 0.78, 0.25), Vector2(-13, -15)],
+	["forrest waldren", Color(0.35, 0.8, 1.0), Vector2(16, -15)],
+	["joe bartolozzo", Color(0.55, 1.0, 0.5), Vector2(-16, 12)],
+	["darren watkens jr.", Color(1.0, 0.45, 0.4), Vector2(19.5, 6)],
 	["mateo o algo", Color(0.85, 0.6, 1.0), Vector2(-12, -4)],
 ]
 # who says what, and when: the intro, then for each stage what they ask and what they say when
 # it is done (the last thing three of them ever say)
 const INTRO = [
-	["caseoh", "whoa. WHOA. where did you come from? you just... showed up. out of nothing."],
-	["caseoh", "hush? never heard of it. what year do you think it is? it's 2011. we landed three days ago."],
-	["caseoh", "wait. you're from after this. aren't you. okay. don't tell me how it ends."],
-	["caseoh", "since we landed: those things. the keys. they only move when nobody's looking. we take turns watching."],
-	["caseoh", "you came to help? then help. everybody's got a job. forrest first."],
+	["kaseoh", "whoa. WHOA. where did you come from? you just... showed up. out of nothing."],
+	["kaseoh", "hush? never heard of it. what year do you think it is? it's 2011. we landed three days ago."],
+	["kaseoh", "wait. you're from after this. aren't you. okay. don't tell me how it ends."],
+	["kaseoh", "since we landed: those things. the keys. they only move when nobody's looking. we take turns watching."],
+	["kaseoh", "you came to help? then help. everybody's got a job. forrest first."],
 ]
 const ASK = {
-	1: [["forrest waldron", "comms are dead. three relays at the foot of the antenna. switch them on and we can call earth."]],
-	2: [["joe bartolozzi", "the generator keeps dying. somebody has to hold the breaker while it spins up. ten seconds. don't let them near you."]],
-	3: [["darren watkins jr.", "i'm not flying anything blind. get me a clear photo of one of those things. close. a good one."]],
+	1: [["forrest waldren", "comms are dead. three relays at the foot of the antenna. switch them on and we can call earth."]],
+	2: [["joe bartolozzo", "the generator keeps dying. somebody has to hold the breaker while it spins up. ten seconds. don't let them near you."]],
+	3: [["darren watkens jr.", "i'm not flying anything blind. get me a clear photo of one of those things. close. a good one."]],
 	4: [["mateo o algo", "my sample case is at the crash site, out on the edge. everything we learned is in it. bring it back to me."], ["mateo o algo", "careful. the railing is gone out there."]],
-	5: [["caseoh", "go! get to the robot! i've got your backs!"]],
-	6: [["the mechanism", "when it blinks, take its picture. when it looks at you, look away."], ["caseoh", "what IS that thing?! i'll keep the little ones off you!"]],
+	5: [["kaseoh", "go! get to the robot! i've got your backs!"]],
+	6: [["the mechanism", "when it blinks, take its picture. when it looks at you, look away."], ["kaseoh", "what IS that thing?! i'll keep the little ones off you!"]],
 }
 const DONE = {
-	1: [["forrest waldron", "signal! we have a signal! earth, this is forrest waldron, we are—"]],
-	2: [["joe bartolozzi", "it's running. it's actually running! okay. okay. we're gonna make it."]],
-	3: [["darren watkins jr.", "that's not a key. that has a face. why does it have a face?"]],
+	1: [["forrest waldren", "signal! we have a signal! earth, this is forrest waldren, we are—"]],
+	2: [["joe bartolozzo", "it's running. it's actually running! okay. okay. we're gonna make it."]],
+	3: [["darren watkens jr.", "that's not a key. that has a face. why does it have a face?"]],
 	4: [],          # (mateo's last words are a scene of their own: MATEO_SCENE)
 	5: [],          # (the goodbye is a scene: GOODBYE)
 	6: [],          # (and so is the end of it: FINALE)
@@ -89,30 +89,30 @@ const MATEO_SCENE = [
 	[11.6, "mateo o algo", "earth is next. there's already a way down: under an office, behind a door that answers when you shout.", 3.8],
 	[15.5, "mateo o algo", "you came from after. so you know how this ends for me.", 3.0],
 	[18.6, "mateo o algo", "don't say it. it's okay. it's okay.", 2.8],
-	[22.0, "mateo o algo", "give caseoh my notes. and the photo. all five of us, the day we launched.", 3.7],
+	[22.0, "mateo o algo", "give kaseoh my notes. and the photo. all five of us, the day we launched.", 3.7],
 	[25.8, "mateo o algo", "and if you ever see my mom... tell her jupiter was beautiful. it really is. look at it.", 3.9],
-	[30.0, "mateo o algo", "caseoh, tell them i'm sor—", 2.2],
-	[36.0, "caseoh", "mateo?", 1.8],
-	[38.0, "caseoh", "mateo. answer me. MATEO.", 2.6],
-	[43.6, "caseoh", "no. no no no.", 2.0],
-	[46.0, "caseoh", "...he was the smart one. he was always the smart one.", 3.0],
-	[49.2, "caseoh", "they don't get anybody else. not one more.", 2.8],
-	[54.4, "caseoh", "the lander's emergency kit. 2011 issue. never thought we'd need it.", 3.0],
-	[57.6, "caseoh", "GET AWAY FROM THEM!", 2.2],
+	[30.0, "mateo o algo", "kaseoh, tell them i'm sor—", 2.2],
+	[36.0, "kaseoh", "mateo?", 1.8],
+	[38.0, "kaseoh", "mateo. answer me. MATEO.", 2.6],
+	[43.6, "kaseoh", "no. no no no.", 2.0],
+	[46.0, "kaseoh", "...he was the smart one. he was always the smart one.", 3.0],
+	[49.2, "kaseoh", "they don't get anybody else. not one more.", 2.8],
+	[54.4, "kaseoh", "the lander's emergency kit. 2011 issue. never thought we'd need it.", 3.0],
+	[57.6, "kaseoh", "GET AWAY FROM THEM!", 2.2],
 	[62.4, "the mechanism", "i'm here. go. i'll cover you. it's that simple.", 3.3],
-	[64.6, "caseoh", "the robot?! okay. go! get to it! i've got your backs!", 2.4],
+	[64.6, "kaseoh", "the robot?! okay. go! get to it! i've got your backs!", 2.4],
 ]
 # caseoh stays. at the pad: the mechanism, then him at the lander, then the door that won't open
 const GOODBYE = [
 	[0.6, "the mechanism", "it is time. stand close.", 2.2],
-	[5.4, "caseoh", "you made it. good.", 1.8],
-	[7.2, "caseoh", "i'm staying. somebody has to hold them off, and this is my year. not yours.", 3.0],
-	[10.2, "caseoh", "tell them we were here. all five of us. ...now go.", 2.6],
+	[5.4, "kaseoh", "you made it. good.", 1.8],
+	[7.2, "kaseoh", "i'm staying. somebody has to hold them off, and this is my year. not yours.", 3.0],
+	[10.2, "kaseoh", "tell them we were here. all five of us. ...now go.", 2.6],
 	[13.0, "the mechanism", "no. no. something is holding the door.", 2.4],
 ]
 const FINALE = [
 	[5.8, "the mechanism", "now. go home. it's that simple.", 2.6],
-	[7.6, "caseoh", "go! GO!", 1.8],
+	[7.6, "kaseoh", "go! GO!", 1.8],
 ]
 const MATEO_RINGS = [[15.0, 10.0], [21.5, 6.5], [29.5, 3.6]]   # [when, how close the keys stand]
 const MATEO_TAKEN = 32.2
@@ -292,7 +292,7 @@ func build() -> void:
 		k.dormant = 1e9
 		k.reach_y = 30.0           # (nobody down in the relay room is theirs)
 		keys.append(k)
-	ending_text = "the mechanism pulled you back out of 2011.\ncaseoh stayed on jupiter, by the lander, with the emergency rifle,\nholding the door for you. forrest, joe, darren and mateo never left.\n\nthe keyscient went back down into the clouds. it is still learning faces.\nmateo's notes say earth is next.\n\n(a fan parody of the 2011 jupiter incident meme.\nthe streamers named here are real people, and they are fine.)"
+	ending_text = "the mechanism pulled you back out of 2011.\nkaseoh stayed on jupiter, by the lander, with the emergency rifle,\nholding the door for you. forrest, joe, darren and mateo never left.\n\nthe keyscient went back down into the clouds. it is still learning faces.\nmateo's notes say earth is next.\n\n(a fan parody of the 2011 jupiter incident meme.\nthe streamers named here are real people, and they are fine.)"
 	if world.headless:
 		return
 	note(Vector3(origin.x + 3.0, 0.0, _room_z - 3.6), "hush · relay room · sector 4\n\nthe mechanism was found in pieces under the field.\nwe put it back together. it would not stop talking about jupiter.\n\nit has a plate. stand on it and you are somewhere else. somewhen else.\nwe sent a drone. it came back with one photo: clouds, a key, and a date. 2011.\n\nlisten to it. then go.")

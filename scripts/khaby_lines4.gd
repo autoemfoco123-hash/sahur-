@@ -4,7 +4,7 @@
 const LINES = [
 	[0.80, "you made it through. don't be scared. it's me. hush put me back together.", "khaby4_line_00", "you", 0.0, 4.57],
 	[5.97, "the keys were never only down here. they are taking the planets. one by one.", "khaby4_line_01", "around", 0.3, 5.31],
-	[11.88, "it started on jupiter. in 2011 a crew went up there. caseoh. joe bartolozzi. darren watkins. forrest waldron. and mateo o algo.", "khaby4_line_02", "up", 0.0, 11.36],
+	[11.88, "it started on jupiter. in 2011 a crew went up there. kaseoh. joe bartolozzo. darren watkens. forrest waldren. and mateo o algo.", "khaby4_line_02", "up", 0.0, 11.36],
 	[23.84, "they found the keys first. they never came back. only their last radio call did.", "khaby4_line_03", "you", 0.0, 6.06],
 	[30.50, "my plate does not only send you far. it sends you back. to 2011. before it happens. help them. do what they ask.", "khaby4_line_04", "plate", 1.0, 8.37],
 	[39.47, "stand on the plate. it's that simple. and whatever you do... don't take your eyes off the keys.", "khaby4_line_05", "you", 1.0, 6.24],
