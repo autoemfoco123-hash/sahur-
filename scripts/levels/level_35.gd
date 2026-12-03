@@ -189,7 +189,7 @@ func _tile_mat(kind: int) -> Material:
 ## never by real lights: the same picture on every machine and quality, in one pass.
 func _lit_mat(mode: int, tex: String, scale: float, tint: float) -> ShaderMaterial:
 	var m = ShaderMaterial.new()
-	m.shader = load("res://scripts/arena_lit.shader")
+	m.shader = Mats.lit("res://scripts/arena_lit.shader")
 	m.set_shader_param("mode", mode)
 	m.set_shader_param("albedo_tex", load(tex))
 	m.set_shader_param("tex_scale", scale)

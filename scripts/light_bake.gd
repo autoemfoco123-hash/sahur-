@@ -120,7 +120,7 @@ func _process(_d: float) -> void:
 ## Office surface lit by this bake. kind: 0 carpet · 1 wallpaper · 2 drop ceiling · 3 light lens
 func surface(kind: int, tex: String, scale: float, wall_h: float, env: Environment, opts := {}) -> ShaderMaterial:
 	var m = ShaderMaterial.new()
-	m.shader = load("res://scripts/world_lit.shader")
+	m.shader = Mats.lit("res://scripts/world_lit.shader")
 	m.set_shader_param("kind", kind)
 	m.set_shader_param("albedo_tex", load("res://textures/%s.png" % tex))
 	m.set_shader_param("tex_scale", scale)

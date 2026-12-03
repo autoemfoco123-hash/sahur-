@@ -109,7 +109,7 @@ func _setup() -> void:
 	UI.full_rect(rect)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	post = ShaderMaterial.new()
-	post.shader = load("res://scripts/post.shader")
+	post.shader = Mats.lit("res://scripts/post.shader")
 	post.set_shader_param("intensity", float(Game.settings.post))
 	post.set_shader_param("brightness", float(Game.settings.brightness))
 	post.set_shader_param("fisheye", float(Game.settings.fisheye))
@@ -137,6 +137,7 @@ func _build_ui() -> void:
 	root.add_child(wardrobe)
 	wardrobe.connect("opened", self, "_wardrobe_opened")
 	wardrobe.connect("closed", self, "_wardrobe_closed")
+	Game.menu_up(wardrobe)
 	var box = VBoxContainer.new()
 	col = box
 	box.rect_position = Vector2(90, 80)

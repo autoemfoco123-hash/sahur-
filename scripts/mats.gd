@@ -28,14 +28,32 @@ static func potato() -> bool:
 
 ## Load a spatial shader, in its vertex-lit variant when on potato.
 static func shader(path: String) -> Shader:
-	var key = "sh_%s_%s" % [path, potato()]
+	return _variant(path, potato())
+
+
+## Load a shader that lights itself (the sectors' world shaders, the goggles): as written, or in
+## safe graphics (Game.safe_gfx) without its extras, the parts between //<x and //x>.
+static func lit(path: String) -> Shader:
+	return _variant(path, false)
+
+
+static func _variant(path: String, vertex_lit: bool) -> Shader:
+	var safe = Game.safe_gfx
+	var key = "sh_%s_%s_%s" % [path, vertex_lit, safe]
 	if Game.cache.has(key):
 		return Game.cache[key]
 	var base: Shader = load(path)
 	var sh: Shader = base
-	if potato():
+	if vertex_lit or (safe and "//<x" in base.code):
+		var code = base.code
+		if vertex_lit:
+			code = code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode vertex_lighting;")
+		if safe:
+			var re = RegEx.new()
+			re.compile("(?s)//<x.*?//x>")
+			code = re.sub(code, "", true)
 		sh = Shader.new()
-		sh.code = base.code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode vertex_lighting;")
+		sh.code = code
 	Game.cache[key] = sh
 	return sh
 

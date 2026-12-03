@@ -558,7 +558,7 @@ func _ink_line(at: Vector3, rot_y: float, roll: float, text: String, ps: float, 
 	mi.mesh = q
 	mi.cast_shadow = GeometryInstance.SHADOW_CASTING_SETTING_OFF
 	var m = ShaderMaterial.new()
-	m.shader = preload("res://scripts/wall_ink.shader")
+	m.shader = Mats.lit("res://scripts/wall_ink.shader")
 	m.set_shader_param("ink", chalk)
 	m.set_shader_param("wall_h", H)
 	for k in ink_light:

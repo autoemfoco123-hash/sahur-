@@ -110,7 +110,9 @@ void fragment() {
 		vec3 amp = col * gain;
 		amp = amp / (1.0 + amp * 0.35) * 1.18;
 		// the low end lifted most (pow < 1): what the torch misses is dim, not gone; true black stays black
+//<x
 		amp = pow(max(amp, vec3(0.0)), vec3(1.0 - night_lift));
+//x>
 		float al = dot(amp, vec3(0.299, 0.587, 0.114));
 		amp = mix(vec3(al), amp, 0.9) * vec3(0.97, 1.0, 1.03);
 		vec2 px = floor(SCREEN_UV * res);

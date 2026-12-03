@@ -149,7 +149,7 @@ func _setup() -> void:
 		UI.full_rect(rect)
 		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		post = ShaderMaterial.new()
-		post.shader = load("res://scripts/post.shader")
+		post.shader = Mats.lit("res://scripts/post.shader")
 		rect.material = post
 		pl.add_child(rect)
 	# every sector of the run, side by side; each one gets its own seed so every machine

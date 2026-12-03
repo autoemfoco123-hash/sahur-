@@ -314,7 +314,7 @@ func _build_terrain() -> void:
 		var mi = MeshInstance.new()
 		mi.mesh = st.commit()
 		var m = ShaderMaterial.new()
-		m.shader = load("res://scripts/terrain_bliss.shader")
+		m.shader = Mats.lit("res://scripts/terrain_bliss.shader")
 		m.set_shader_param("grass_tex", load("res://textures/grass_ground.png"))
 		m.set_shader_param("noise_tex", Mats.noise_tex())
 		torch_mat(m)
@@ -425,7 +425,7 @@ func _grass_setup() -> void:
 	_gblade = ArrayMesh.new()
 	_gblade.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	_gmat = ShaderMaterial.new()
-	_gmat.shader = load("res://scripts/grass_blade.shader")
+	_gmat.shader = Mats.lit("res://scripts/grass_blade.shader")
 	_gmat.set_shader_param("fade", Vector2(_gradius - 10.0, _gradius))
 	torch_mat(_gmat)
 

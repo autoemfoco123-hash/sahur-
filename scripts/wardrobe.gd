@@ -17,6 +17,8 @@ var shop: PanelContainer
 var coin_label: Label
 var shop_coins: Label
 var vp: Viewport
+var hold: Control
+var flat: TextureRect         # the suit's picture (portrait()): until the turntable is up, or instead of it
 var lens: ColorRect
 var lens_mat: ShaderMaterial
 var stage: Spatial
@@ -94,23 +96,18 @@ func _build_card() -> void:
 	cl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(cl)
 	v.add_child(h)
-	# the turntable: its own little world, and over it (lenses tab) the torch on a wall
-	var hold = Control.new()
+	# the turntable (its own little world, started by Game.menu_up once the menu is safely on
+	# the screen) or the suit's picture, and over it (lenses tab) the torch on a wall
+	hold = Control.new()
 	hold.rect_min_size = Vector2(300, 290)
 	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(hold)
-	var vpc = ViewportContainer.new()
-	UI.full_rect(vpc)
-	vpc.stretch = true
-	vpc.connect("gui_input", self, "_turn_input")
-	hold.add_child(vpc)
-	vp = Viewport.new()
-	vp.size = Vector2(300, 290)
-	vp.own_world = true
-	vp.transparent_bg = true
-	vp.usage = Viewport.USAGE_3D
-	vpc.add_child(vp)
-	_build_stage()
+	flat = TextureRect.new()
+	UI.full_rect(flat)
+	flat.expand = true
+	flat.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	flat.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hold.add_child(flat)
 	lens = ColorRect.new()
 	UI.full_rect(lens)
 	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -140,6 +137,31 @@ func _build_card() -> void:
 	card_note.autowrap = true
 	card_note.rect_min_size = Vector2(300, 0)
 	v.add_child(card_note)
+
+
+## The 3d turntable: not on potato, nor where it once took the game down (Game.safe_preview).
+func turntable_wanted() -> bool:
+	return not Game.safe_preview and not Mats.potato()
+
+
+func start_turntable() -> void:
+	if vp or not turntable_wanted():
+		return
+	var vpc = ViewportContainer.new()
+	UI.full_rect(vpc)
+	vpc.stretch = true
+	vpc.connect("gui_input", self, "_turn_input")
+	hold.add_child(vpc)
+	hold.move_child(vpc, flat.get_index() + 1)
+	vp = Viewport.new()
+	vp.size = Vector2(300, 290)
+	vp.own_world = true
+	vp.transparent_bg = true
+	vp.usage = Viewport.USAGE_3D
+	vpc.add_child(vp)
+	_build_stage()
+	model_skin = ""
+	_preview()
 
 
 func _build_stage() -> void:
@@ -473,6 +495,12 @@ func _preview() -> void:
 
 
 func _show_model(skin: String) -> void:
+	if not vp:
+		flat.texture = portrait(skin)
+		flat.visible = true
+		model_skin = skin
+		return
+	flat.visible = false
 	if skin == model_skin and is_instance_valid(model):
 		return
 	if is_instance_valid(model):
@@ -490,6 +518,14 @@ func _show_model(skin: String) -> void:
 	var dist = (top * 0.5 + 0.2) / tan(deg2rad(cam.fov * 0.5))
 	cam.look_at_from_position(Vector3(0, mid + 0.22, dist), Vector3(0, mid, 0), Vector3.UP)
 	_storm_t = 0.6
+
+
+## A suit's picture, taken on the turntable (tools/skin_portraits.gd).
+static func portrait(skin: String) -> Texture:
+	for path in ["res://textures/skins/%s.png" % skin, "res://textures/skins/default.png"]:
+		if ResourceLoader.exists(path):
+			return load(path) as Texture
+	return null
 
 
 func _meshes(n: Node) -> Array:
@@ -524,7 +560,7 @@ func _process(delta: float) -> void:
 		_yaw += delta * 0.45
 	if is_instance_valid(model):
 		model.rotation.y = PI + 0.35 + _yaw
-	if model_skin == "storm" and not lens.visible:
+	if model_skin == "storm" and not lens.visible and is_instance_valid(model):
 		_storm_t -= delta
 		if _storm_t <= 0.0:
 			_storm_t = rand_range(2.5, 5.0)

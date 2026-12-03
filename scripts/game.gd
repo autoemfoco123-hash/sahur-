@@ -42,6 +42,20 @@ var _saved_keys = {}
 var _mouse = Vector2.ZERO
 var force_touch = false
 
+## Safe graphics. A launch that dies before its menu has been on the screen a few seconds (a
+## graphics driver that cannot take something new) leaves BOOT_PATH behind, saying how far it got;
+## the next launch turns that part off on this machine for good (SAFE_PATH):
+##   "menu"  died drawing the menu: the world shaders lose their extras (safe_gfx: the lens
+##           patterns, the flare's glow, the night lift) and the wardrobe shows pictures (safe_preview)
+##   "ward"  died once the wardrobe's 3d turntable was up: pictures instead of it
+## "safe" on the command line forces both (Sahur (safe mode).bat on Windows).
+const BOOT_PATH := "user://booting"
+const SAFE_PATH := "user://safe_graphics.cfg"
+var safe_gfx = false
+var safe_preview = false
+var _boot = ""
+var _guard = false
+
 
 func _ready() -> void:
 	pause_mode = Node.PAUSE_MODE_PROCESS
@@ -61,7 +75,10 @@ func _ready() -> void:
 	force_touch = "touch" in args
 	if "server" in args:
 		call_deferred("_boot_server", args)
-	print("sahur: gpu '%s' · graphics %s" % [VisualServer.get_video_adapter_name(), ["potato", "low", "high"][int(settings.gfx)]])
+	else:
+		_boot_guard(args)
+	print("sahur: gpu '%s' · graphics %s%s" % [VisualServer.get_video_adapter_name(), ["potato", "low", "high"][int(settings.gfx)],
+			(" · safe" if safe_gfx else "") + (" · flat wardrobe" if safe_preview else "")])
 	load_save()
 	apply_settings()
 
@@ -170,6 +187,84 @@ func joy_look() -> Vector2:
 
 func has_pad() -> bool:
 	return not Input.get_connected_joypads().empty()
+
+
+# ------------------------------------------------------------------ safe graphics
+func _boot_guard(args: Array) -> void:
+	var cf = ConfigFile.new()
+	if cf.load(SAFE_PATH) == OK:
+		safe_gfx = bool(cf.get_value("safe", "shaders", false))
+		safe_preview = bool(cf.get_value("safe", "preview", false))
+	if "safe" in args:
+		safe_gfx = true
+		safe_preview = true
+	# exported games only (tests and the editor are killed half way all the time), or "bootguard"
+	_guard = not OS.is_debug_build() or "bootguard" in args
+	if not _guard:
+		return
+	var f = File.new()
+	if f.file_exists(BOOT_PATH) and f.open(BOOT_PATH, File.READ) == OK:
+		var was = f.get_as_text().strip_edges()
+		f.close()
+		printerr("sahur: the last launch stopped at '%s': safe graphics from now on" % was)
+		if was == "ward":
+			safe_preview = true
+		else:
+			safe_gfx = true
+			safe_preview = true
+		cf.set_value("safe", "shaders", safe_gfx)
+		cf.set_value("safe", "preview", safe_preview)
+		cf.save(SAFE_PATH)
+	boot_stage("menu")
+
+
+## How far this launch has got (see BOOT_PATH); "" once it is safely past the risky part.
+func boot_stage(stage: String) -> void:
+	if not _guard or stage == _boot:
+		return
+	_boot = stage
+	var d = Directory.new()
+	if stage == "":
+		d.remove(BOOT_PATH)
+		return
+	var f = File.new()
+	if f.open(BOOT_PATH, File.WRITE) == OK:
+		f.store_string(stage)
+		f.close()
+
+
+## The menu is on the screen: a few seconds of it, then the wardrobe's turntable for a few, then
+## this launch is known to be fine. Without the guard (tests, the editor) the turntable starts now.
+func menu_up(wardrobe) -> void:
+	if not _guard or _boot != "menu":
+		if is_instance_valid(wardrobe):
+			wardrobe.start_turntable()
+		return
+	yield(_settle(), "completed")
+	if _boot != "menu":
+		return
+	if is_instance_valid(wardrobe) and wardrobe.turntable_wanted():
+		boot_stage("ward")
+		wardrobe.start_turntable()
+		yield(_settle(), "completed")
+	boot_stage("")
+
+
+## 30 frames really drawn and 3 s gone (on a slow driver the first frame alone can take seconds).
+func _settle() -> void:
+	var f0 = Engine.get_frames_drawn()
+	var t0 = OS.get_ticks_msec()
+	while Engine.get_frames_drawn() - f0 < 30 or OS.get_ticks_msec() - t0 < 3000:
+		yield(get_tree(), "idle_frame")
+
+
+func _exit_tree() -> void:
+	boot_stage("")      # closed on purpose, not a crash
+
+
+func _notification(what: int) -> void:
+	if what == MainLoop.NOTIFICATION_WM_QUIT_REQUEST:
+		boot_stage("")
 
 
 # ------------------------------------------------------------------ settings
