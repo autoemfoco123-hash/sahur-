@@ -725,10 +725,10 @@ func _rush_fx() -> void:
 	if tung == null or not is_instance_valid(tung) or not here():
 		return
 	var mine = rush_pid == Net.my_id() or not Net.active()
-	Audio.play_at("tung_rush", tung.global_transform.origin + Vector3(0, 1.6, 0), world, 8.0, rand_range(0.95, 1.05), 90.0)
+	Audio.play_at("tung_rush", tung.global_transform.origin + Vector3(0, 1.6, 0), world, -3.0, rand_range(0.95, 1.05), 90.0)
 	_tear_kick = 1.0
 	if mine:
-		Audio.play("tung_rush", -6.0 if not rush_behind else -2.0)
+		Audio.play("tung_rush", -13.0 if not rush_behind else -9.0)
 		if world.player:
 			world.player.add_trauma(0.6)
 	elif world.hud:

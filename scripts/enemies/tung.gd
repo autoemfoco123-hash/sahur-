@@ -503,9 +503,9 @@ func _stampede_volume(delta: float, spd: float) -> void:
 		return
 	var want = -80.0
 	if state == S.RUSH:
-		want = 6.0
+		want = -8.0
 	elif (state == S.CHASE or state == S.HUNT) and spd > 1.0:
-		want = -10.0 + clamp((spd - 1.0) / 3.0, 0.0, 1.0) * 6.0
+		want = -22.0 + clamp((spd - 1.0) / 3.0, 0.0, 1.0) * 7.0
 	_stamp_db = move_toward(_stamp_db, want, delta * (160.0 if want > _stamp_db else 60.0))
 	Audio.set_base_volume(_stampede, _stamp_db)
 
