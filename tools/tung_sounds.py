@@ -1,9 +1,9 @@
-"""Tung, the analog-horror cut: the sounds of the rush, the tape and the new jumpscare.
+"""Tung, the analog-horror cut: the sounds of the rush and the tape. (His jumpscare is
+tools/tung_scare.py, made from a recorded scream.)
 
   sounds/chase_stampede.wav  loop: hundreds of wooden steps a second, a herd of him running
   sounds/tung_rush.wav       he starts running: a torn, sped-up "SAHUR" shriek
   sounds/tung_skip.wav       a cut in the tape (he is somewhere else now)
-  sounds/scare_tung.wav      his jumpscare: louder, longer, a broadcast tearing apart
 
 usage: python3 tools/tung_sounds.py
 """
@@ -14,7 +14,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dsp  # noqa: E402
-from dsp import (SR, bp, crush, env_exp, formants, glottal, hp, kick, loopify, lp, osc, sat, secs,  # noqa: E402
+from dsp import (SR, bp, crush, glottal, hp, kick, loopify, lp, osc, sat, secs,  # noqa: E402
                  tt, verb, vowel, white)
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sounds")
@@ -154,60 +154,12 @@ def skip():
     return np.vstack([y, np.roll(y, 90)])
 
 
-# ------------------------------------------------------------------ the jumpscare
-def scream(seed, dur):
-    dsp.rng = np.random.default_rng(seed)
-    t = tt(dur)
-    f0 = 380 + 300 * (1 - np.exp(-t * 16)) + 160 * smooth(1.6, 2.4, t)
-    f0 = f0 * (1 + 0.07 * np.sin(2 * np.pi * 8.1 * t) + 0.04 * lp(dsp.rng.standard_normal(len(t)), 6) * 9)
-    m = smooth(0.1, 1.4, t)
-    v1 = formants(glottal(f0, jitter=0.07, breath=0.1), [(900 - 260 * m, 6, 1.0), (1200 + 800 * m, 8, 0.8), (3000, 10, 0.5), (4300, 6, 0.25)])
-    g = glottal(f0 * 0.5, jitter=0.1, breath=0.1)
-    v2 = formants(g, [(700, 5, 1.0), (1100, 7, 0.6), (2500, 8, 0.3)]) * (1 + 0.9 * np.sin(2 * np.pi * 41 * t))
-    v3 = glottal(f0 * 0.25, jitter=0.12, breath=0.2)          # a sub growl from the log itself
-    v3 = lp(v3, 500) * 1.2
-    sh = bp(osc(f0 * 4.1 + 300 * np.sin(2 * np.pi * 15 * t), kind="saw"), 1800, 8000) * (0.6 + 0.4 * np.sin(2 * np.pi * 23 * t))
-    return v1 + v2 * 0.7 + v3 * 0.6 + sh * 0.3
-
-
-def scare():
-    """The broadcast is cut by his face: TUNG, a scream with 'sahur' in it, the tape shredding."""
-    d = 2.9
-    t = tt(d)
-    out = []
-    for ch, seed in enumerate((11, 29)):
-        x = scream(seed, d)
-        sa = sahur(300, 1.3, 40 + ch, 0.9)
-        x[secs(0.05):secs(0.05) + len(sa)] += sa * 1.3
-        x = tape_wow(x, 0.035, 6.0 + ch)
-        x = dropouts(x, 7, 50 + ch, 0.01, 0.04)
-        # the hit: three TUNGs on top of each other, a sub drop, a burst of snow
-        hit = np.zeros(len(t))
-        for k, (f, at) in enumerate([(110, 0.0), (150, 0.012), (82, 0.025)]):
-            w = wood(f, 1.0, 1.4, 1.2, 0.6) * 1.2
-            hit[secs(at):secs(at) + len(w)] += w[:len(hit) - secs(at)]
-        kk = kick(f_hi=200, f_lo=30, dur=1.6, click=1.5)
-        hit[:len(kk)] += kk * 2.2
-        snow = hp(white(d), 700) * (env_exp(len(t), 5) * 0.9 + 0.12)
-        x = x + hit * 1.1 + snow * 0.6
-        # blown out: past the speakers, then a brick wall
-        x = x / (np.max(np.abs(x)) + 1e-9)
-        x = sat(x * 3.4, 5.0)
-        x = 0.8 * x + 0.2 * crush(x, bits=6, down=2)
-        x = np.clip(x * 1.5, -1.0, 1.0)
-        x *= np.minimum(1.0, t / 0.002)
-        out.append(x)
-    st = np.vstack(out)
-    return st / (np.max(np.abs(st)) + 1e-9) * 0.999
-
-
 def main():
     os.makedirs(OUT, exist_ok=True)
     jobs = [
         ("chase_stampede.wav", stampede, True, 0.85),
         ("tung_rush.wav", rush, False, 0.97),
         ("tung_skip.wav", skip, False, 0.8),
-        ("scare_tung.wav", scare, False, 0.999),
     ]
     for name, fn, loop, peak in jobs:
         x = fn()

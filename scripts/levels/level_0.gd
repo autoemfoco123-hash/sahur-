@@ -106,7 +106,7 @@ func build() -> void:
 	var sp = _cell(start)
 	spawn_player(sp + Vector3(0, 0.2, 0), -PI * 0.75)
 	_arrival(start)
-	note(sp + Vector3(0.7, 0.0, -0.7), "hush · descent briefing · operative 03\n\nyou are below the feed now. this is the rot.\nthe nv-7 goggles are bolted to your skull. they do not come off.\nnaked eyes don't work down here. we tried.\n\nsector 0 is held by subject 'tung'. he calls three times.\nanswer him: shout sahur (q) before the third call ends.\nstay quiet, and he comes looking for the quiet one.\n\nwe do not speak of it. we watch it.")
+	note(sp + Vector3(0.7, 0.0, -0.7), "hush · descent briefing · operative 03\n\nyou are below the feed now. this is the rot.\nthe nv-7 goggles are bolted to your skull. they do not come off.\nnaked eyes don't work down here. we tried.\n\nsector 0 is held by subject 'tung'. he calls three times.\nanswer him: shout sahur (q) before the third call ends.\nstay quiet, and he comes looking for the quiet one.\nif he runs at you, shout. it is the only thing that stops him.\n\nwe do not speak of it. we watch it.")
 	var pts = scatter_points(6, sp, 14.0, 0.0)
 	if pts.size() > 0:
 		note(pts[0], "do not shout when he isn't calling.\nhe hates being called for nothing.\ni learned that the hard way.\n\nthe lights went out years ago. all of them.\nthe goggles see a circle. stay in the circle.\nthe carpet is wet and nobody knows why.\n\n- operative 02")
@@ -280,7 +280,7 @@ func _process(delta: float) -> void:
 			Audio.play_at("tick", n.global_transform.origin + Vector3(0, 0.1, 0), world, -4.0, 1.7, 16.0)
 
 
-## This machine: the message when he runs at you, and the tape tearing the closer he is.
+## This machine: the tape tears the closer he is, and most of all when he runs at you.
 func _tung_fx(delta: float) -> void:
 	if tung == null or not is_instance_valid(tung) or world.hud == null:
 		return
@@ -290,11 +290,9 @@ func _tung_fx(delta: float) -> void:
 			TungModel.set_tear(0.0)
 			if world.post:
 				world.post.set_shader_param("vhs", 0.0)
-		world.hud.rush_warn(false)
 		return
 	var rushing = tung.state == TungAI.S.RUSH
 	var mine = rushing and (rush_pid == Net.my_id() or not Net.active())
-	world.hud.rush_warn(mine and not world.dying and not world.my_out, rush_behind)
 	if world.dying:
 		return              # the jumpscare has the tape now
 	var want = 0.0
