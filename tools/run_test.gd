@@ -10,6 +10,11 @@ var events := {}
 var auto4 := ""          # sector 4 autopilot: shots go to this folder
 var rec := ""            # rec=DIR: frames (every rec_every) + every playing sound, for tools/mix_log.py
 var rec_every := 2
+var rec_from := 4
+var rec_to := 1 << 30
+var rec_wins := []           # recwin=a-b,c-d: record only inside these frame windows
+var _dcam: Camera = null   # dolly: a film camera gliding between two points (player-local)
+var _dolly = null
 var _rec_log: File
 var _rec_seen := {}
 var _a4_gone := 0
@@ -116,6 +121,14 @@ func _initialize() -> void:
 			rec = a.substr(4)
 		elif a.begins_with("recevery="):
 			rec_every = max(1, int(a.substr(9)))
+		elif a.begins_with("recfrom="):
+			rec_from = int(a.substr(8))
+		elif a.begins_with("recto="):
+			rec_to = int(a.substr(6))
+		elif a.begins_with("recwin="):
+			for wv in a.substr(7).split(","):
+				var ab = wv.split("-")
+				rec_wins.append([int(ab[0]), int(ab[1])])
 		elif a.begins_with("out="):
 			out = a.split("=")[1]
 		elif a.begins_with("at="):
@@ -152,7 +165,12 @@ func _idle(_d: float) -> bool:
 			" objs ", Performance.get_monitor(Performance.RENDER_OBJECTS_IN_FRAME))
 	if auto4 != "" and n % 15 == 0:
 		_auto4()
-	if rec != "" and n > 3:
+	_dolly_step()
+	var in_win = rec_wins.empty()
+	for wv in rec_wins:
+		if n >= wv[0] and n <= wv[1]:
+			in_win = true
+	if rec != "" and n > 3 and n >= rec_from and n <= rec_to and in_win:
 		if _rec_log == null:
 			Directory.new().make_dir_recursive(rec)
 			_rec_log = File.new()
@@ -246,6 +264,76 @@ func _event(act: String) -> void:
 			jm.axis_value = {"padfwd": -1.0, "padstop": 0.0, "padsmall": -0.12}[act]
 			Input.parse_input_event(jm)
 		print("pad input=%s pos=%s" % [str(Input.get_vector("move_left", "move_right", "move_forward", "move_back")), str(w.player.global_transform.origin.round())])
+	elif act.begins_with("dolly:"):
+		# dolly:x/y/z;x/y/z;lx/ly/lz;lx/ly/lz;secs[;fov] - from/to, look from/to, in the player's
+		# frame when this fires (x right, y up, z forward, metres from the feet), eased
+		var pr = act.substr(6).split(";")
+		var pl = w.player
+		var f = -pl.cam.global_transform.basis.z
+		f.y = 0
+		f = f.normalized()
+		var r = f.cross(Vector3.UP)
+		var o = pl.global_transform.origin
+		var pts = []
+		for i in 4:
+			var c = pr[i].split("/")
+			pts.append(o + r * float(c[0]) + Vector3.UP * float(c[1]) + f * float(c[2]))
+		_dolly = {"a": pts[0], "b": pts[1], "la": pts[2], "lb": pts[3], "dur": float(pr[4]), "t": 0.0}
+		if _dcam == null:
+			_dcam = Camera.new()
+			_dcam.near = 0.05
+			_dcam.far = 900.0
+			w.add_child(_dcam)
+		_dcam.fov = float(pr[5]) if pr.size() > 5 else 62.0
+		_dcam.make_current()
+		_dolly_step()
+	elif act.begins_with("walkpath"):
+		# walkpath<secs>: sector 0, the operative walks the ir arrows' route (start -> exit) at a
+		# walking pace, the film camera at eye height with a step bob; the player is carried along
+		var lv = w.levels[w.my_sector]
+		var pts = []
+		for p in lv.demo_path:
+			pts.append(p)
+		_dolly = {"path": pts, "u": 0.0, "speed": 1.45, "dur": float(act.substr(8)), "t": 0.0, "bob": 1.0}
+		if _dcam == null:
+			_dcam = Camera.new()
+			_dcam.near = 0.05
+			_dcam.far = 900.0
+			w.add_child(_dcam)
+		_dcam.fov = 70.0
+		_dcam.make_current()
+	elif act.begins_with("tungpath"):
+		# tungpath<metres>: Tung standing on the arrows' route that far ahead of the walking
+		# camera, facing it; the walk slows to a stop a couple of metres short of him
+		if _dolly != null and _dolly.has("path"):
+			var at = _along(_dolly.path, _dolly.u + float(act.substr(8)))
+			var back = _along(_dolly.path, _dolly.u + float(act.substr(8)) - 1.0)
+			for e in w.get_tree().get_nodes_in_group("hostile"):
+				if e.sector != w.my_sector:
+					continue
+				e.frozen = true
+				e.global_transform.origin = at + Vector3(0, 0.05, 0)
+				e.look_at(back + Vector3(0, 0.05, 0), Vector3.UP)
+				e.rotation.x = 0
+				e.rotation.z = 0
+				_dolly["stop_at"] = _dolly.u + float(act.substr(8)) - 2.4
+				break
+	elif act.begins_with("tungd"):
+		# tungd<metres>: Tung that far in front of you, facing you, still
+		var pl = w.player
+		var f = -pl.cam.global_transform.basis.z
+		f.y = 0
+		f = f.normalized()
+		for e in w.get_tree().get_nodes_in_group("hostile"):
+			e.frozen = true
+			e.global_transform.origin = pl.global_transform.origin + f * float(act.substr(5))
+			e.look_at(pl.global_transform.origin, Vector3.UP)
+			e.rotation.x = 0
+			e.rotation.z = 0
+	elif act == "dollyoff":
+		_dolly = null
+		if w.player:
+			w.player.cam.make_current()
 	elif act == "hideui":
 		# every interface layer off (the menu's, the hud's): just the picture
 		var stack = [root]
@@ -876,3 +964,51 @@ func _rec_audio() -> void:
 			row["off"] = p.get_playback_position()
 		rows.append(row)
 	_rec_log.store_line(to_json({"f": n, "L": lst, "B": buses, "fx": fx, "P": rows}))
+
+
+func _dolly_step() -> void:
+	if _dolly == null or _dcam == null or not is_instance_valid(_dcam):
+		return
+	var d = _dolly
+	var pos: Vector3
+	var look: Vector3
+	if d.has("path"):
+		var path: Array = d.path
+		var p = _along(path, d.u)
+		var ahead = _along(path, d.u + 2.2)
+		var walk = clamp(d.t / 0.6, 0.0, 1.0)
+		if d.has("stop_at"):
+			walk *= clamp((d.stop_at - d.u) / 1.6, 0.0, 1.0)
+		d.u += d.speed / 30.0 * walk
+		var bob = sin(d.u / 0.72 * PI) 
+		pos = p + Vector3(0, 1.62 + abs(bob) * 0.035 * d.bob, 0) + (ahead - p).normalized().cross(Vector3.UP) * bob * 0.02 * d.bob
+		look = ahead + Vector3(0, 1.5, 0)
+		var w = root.find_node("World", true, false)
+		if w and w.player:
+			w.player.global_transform.origin = p + Vector3(0, 0.1, 0)
+			w.player.velocity = Vector3.ZERO
+			var dirv = ahead - p
+			w.player.set_look(atan2(-dirv.x, -dirv.z), 0.0)
+	else:
+		var k = smoothstep(0.0, 1.0, clamp(d.t / max(d.dur, 0.01), 0.0, 1.0))
+		pos = d.a.linear_interpolate(d.b, k)
+		look = d.la.linear_interpolate(d.lb, k)
+	if pos.distance_to(look) > 0.01:
+		_dcam.look_at_from_position(pos, look, Vector3.UP)
+	if not _dcam.current:
+		_dcam.make_current()
+	d.t += 1.0 / 30.0
+
+
+## A point `u` metres along a polyline (flat), clamped to its ends.
+func _along(path: Array, u: float) -> Vector3:
+	if path.empty():
+		return Vector3.ZERO
+	var left = max(u, 0.0)
+	for i in range(path.size() - 1):
+		var seg = path[i + 1] - path[i]
+		var l = seg.length()
+		if left <= l:
+			return path[i] + seg * (left / max(l, 0.001))
+		left -= l
+	return path[-1]

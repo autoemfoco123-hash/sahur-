@@ -582,7 +582,7 @@ func _physics_process(delta: float) -> void:
 		call_timer -= delta
 		if call_timer <= 0.0:
 			_emit("call_start", [])
-			call_t = 0.0
+			call_t = -0.001     # (a hair below zero: the first knock, at 0, has to fire too)
 	else:
 		var prev = call_t
 		call_t += delta
