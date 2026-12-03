@@ -15,6 +15,9 @@ var rec_to := 1 << 30
 var rec_wins := []           # recwin=a-b,c-d: record only inside these frame windows
 var _dcam: Camera = null   # dolly: a film camera gliding between two points (player-local)
 var _dolly = null
+var _sweep = null          # sweep<deg>_<frames>: a smooth head turn (ease in / out), real player
+var _steer = null          # steer: the real player walks the ir arrows' route, turning at corners
+var _fear = -1.0           # fear<x>: the level's danger held at x (a frozen Tung frightens no one)
 var _rec_log: File
 var _rec_seen := {}
 var _a4_gone := 0
@@ -167,6 +170,37 @@ func _idle(_d: float) -> bool:
 	if auto4 != "" and n % 15 == 0:
 		_auto4()
 	_dolly_step()
+	if "torchlog" in OS.get_cmdline_args() and n > 150:
+		var wt = root.find_node("World", true, false)
+		if wt and wt._torch_sway:
+			print("torch %d yaw %.2f pitch %.2f  bob %.2f danger %.2f" % [n, rad2deg(wt._torch_sway.shown().x), rad2deg(wt._torch_sway.shown().y), wt.player._bob_amp if wt.player else 0.0, wt.danger])
+	if _fear >= 0.0:
+		var wf = root.find_node("World", true, false)
+		if wf and wf.level:
+			wf.level.danger_bonus = _fear
+	if _steer != null:
+		var wst = root.find_node("World", true, false)
+		if wst and wst.player:
+			var pl = wst.player
+			var pos = pl.global_transform.origin
+			var path = _steer.path
+			while _steer.i < path.size() - 1 and Vector2(path[_steer.i].x - pos.x, path[_steer.i].z - pos.z).length() < 1.1:
+				_steer.i += 1
+			# aim a little ahead along the route so corners are rounded like a person would
+			var to = path[_steer.i] - pos
+			var want = atan2(-to.x, -to.z)
+			var dy = wrapf(want - pl._yaw, -PI, PI)
+			var rate = 3.2 / 30.0
+			pl.set_look(pl._yaw + clamp(dy * 0.35, -rate, rate), pl._pitch)
+	if _sweep != null:
+		var wsw = root.find_node("World", true, false)
+		_sweep.i += 1
+		var u = clamp(float(_sweep.i) / _sweep.n, 0.0, 1.0)
+		u = u * u * (3.0 - 2.0 * u)
+		if wsw and wsw.player:
+			wsw.player.set_look(_sweep.y0 + _sweep.d * u, wsw.player._pitch)
+		if _sweep.i >= _sweep.n:
+			_sweep = null
 	var in_win = rec_wins.empty()
 	for wv in rec_wins:
 		if n >= wv[0] and n <= wv[1]:
@@ -483,6 +517,27 @@ func _event(act: String) -> void:
 	elif act.begins_with("xopen"):
 		var si = int(act.substr(5)) if act.length() > 5 else 0
 		w.door_use(w.doors[si])
+	elif act.begins_with("fear"):
+		# fear<0..1>: the danger the hud, the breath and the torch feel (held every frame)
+		_fear = float(act.substr(4))
+	elif act == "steer":
+		var lvs = w.levels[w.my_sector]
+		var best = 0
+		var bd = 1e9
+		var pos = w.player.global_transform.origin
+		for i in lvs.demo_path.size():
+			var d = lvs.demo_path[i].distance_to(pos)
+			if d < bd:
+				bd = d
+				best = i
+		_steer = {"path": lvs.demo_path, "i": min(best + 1, lvs.demo_path.size() - 1)}
+		Input.action_press("move_forward")
+	elif act == "steeroff":
+		_steer = null
+		Input.action_release("move_forward")
+	elif act.begins_with("sweep"):
+		var sp = act.substr(5).split("_")
+		_sweep = {"y0": w.player._yaw, "d": deg2rad(float(sp[0])), "n": int(sp[1]) if sp.size() > 1 else 20, "i": 0}
 	elif act == "fwdon":
 		Input.action_press("move_forward")
 	elif act == "fwdoff":

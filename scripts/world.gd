@@ -56,6 +56,8 @@ var _rig: Spatial
 var _scare = 0            # jumpscare phase: 0 none · 1 dark silence · 2 screaming
 var _scare_t = 0.0
 var _torch_light: SpotLight   # dark sectors: the goggles' torch on brainrots and operatives
+var _torch_sway = preload("res://scripts/torch_sway.gd").new()   # the beam has weight
+var _mate_dir = Vector3.ZERO  # the teammate's beam, a little behind their head
 var _scare_tung = false   # his jumpscare: a tape tearing apart, the face in stops
 var _scare_step = 0.0
 var _scare_m: Spatial
@@ -464,9 +466,14 @@ func _feed_torch() -> void:
 	if post:
 		post.set_shader_param("nv_gain", 3.2 if on else 22.0)
 	if not on or cam == null:
+		_torch_sway.reset()
 		return
 	var xf = cam.global_transform
-	bake.set_torch(0, xf.origin, -xf.basis.z, k)
+	var dt = get_process_delta_time()
+	_torch_sway.step(dt, xf.basis, player if not my_out and not dying else null, danger)
+	if _torch_light:
+		_torch_light.transform = _torch_sway.local_transform()
+	bake.set_torch(0, xf.xform(_torch_sway.EMIT), xf.basis.xform(_torch_sway.dir_local()).normalized(), k)
 	var best = null
 	var bd = 35.0
 	var me = Net.my_id()
@@ -478,8 +485,13 @@ func _feed_torch() -> void:
 			bd = d
 			best = t
 	if best:
-		bake.set_torch(1, best.eye, best.fwd, 0.6)
+		# their beam lags their head the same way (seen from here: a smoothed aim)
+		if _mate_dir == Vector3.ZERO or _mate_dir.dot(best.fwd) < 0.5:
+			_mate_dir = best.fwd
+		_mate_dir = _mate_dir.linear_interpolate(best.fwd, clamp(dt * 9.0, 0.0, 1.0)).normalized()
+		bake.set_torch(1, best.eye, _mate_dir, 0.6)
 	else:
+		_mate_dir = Vector3.ZERO
 		bake.set_torch(1, Vector3.ZERO, Vector3.FORWARD, 0.0)
 
 
@@ -834,6 +846,7 @@ func _process(delta: float) -> void:
 		_heart = 1.25 - danger * 0.6
 		Audio.play("heartbeat", -10.0 + danger * 8.0)
 		_pulse = 1.0
+		_torch_sway.vel.y -= deg2rad(13.0) * danger      # the beam jumps with your pulse
 	_pulse = max(0.0, _pulse - delta * 3.0)
 	post.set_shader_param("pulse", _pulse)
 	if _scare == 2:
