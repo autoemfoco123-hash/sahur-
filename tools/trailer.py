@@ -163,7 +163,12 @@ def score():
         at(mus, hb, tb, 0.8)
         tb += gap
         gap = max(0.42, gap * 0.9)
-    # silence under the call: only the call itself (the clip) is heard
+    # silence under the call: only the call itself, his knocks and the low "sahur" (the clip's own
+    # call, at 10.4 s into the walk, made louder: three knocks, then his voice; then again)
+    for kc in (13.53, 16.13):
+        for i, kn in enumerate(("tung_0", "tung_2", "tung_1")):
+            at(mus, dsp.verb(load(kn), "concrete", wet=0.45, dry=0.9), kc + i * 0.32, 0.7)
+        at(mus, load("sahur_low"), kc + 1.1, 0.55)
     # braam: "and he comes"
     at(mus, braam(3.2, 41.2, 1.2), 30.0, 0.9)
     # the montage: his knocks are the drums, a kick on 1 and 3, a pulsing bass, braams on the cuts
