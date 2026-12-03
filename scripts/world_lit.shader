@@ -58,7 +58,7 @@ float torch_e(vec4 tp, vec4 td, vec3 p, vec3 n) {
 	float cone = smoothstep(0.0, 0.22, x) * (0.45 + 0.55 * x * x);
 	float rim = smoothstep(td.w - 0.05, td.w, c) * 0.06;
 	float near = 0.1 * (1.0 - smoothstep(0.6, 3.2, d));
-	float fall = 1.0 / (1.0 + d * d * 0.11);
+	float fall = 1.0 / (1.0 + d * d * 0.085);
 	float lam = max(dot(n, -ld), 0.0);
 	return tp.w * ((cone + rim) * fall + near) * (0.25 + 0.75 * lam);
 }
@@ -160,7 +160,7 @@ void fragment() {
 		k = max(k, 0.0) * (1.0 - blackout * 0.97);
 		E = mix(0.32, 2.15, k) * (1.0 - dark * 0.97);
 	} else {
-		E = (E + ambient) * (1.0 - blackout * 0.94) * (1.0 - dark * 0.9);
+		E = (E + ambient) * (1.0 - blackout * 0.94) * (1.0 - dark * 0.78);
 	}
 	if (dark > 0.0) {
 		// soft knee: a wall right in front of you is bright, never a white disc

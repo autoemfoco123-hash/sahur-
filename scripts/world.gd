@@ -55,6 +55,7 @@ var _note_open_cb = false
 var _rig: Spatial
 var _scare = 0            # jumpscare phase: 0 none · 1 dark silence · 2 screaming
 var _scare_t = 0.0
+const NIGHT_LIFT = 0.22        # dark sectors: how far the goggles open the shadows (post.shader)
 var _torch_light: SpotLight   # dark sectors: the goggles' torch on brainrots and operatives
 var _torch_sway = preload("res://scripts/torch_sway.gd").new()   # the beam has weight
 var _mate_dir = Vector3.ZERO  # the teammate's beam, a little behind their head
@@ -455,8 +456,8 @@ func _feed_torch() -> void:
 		_torch_light = SpotLight.new()
 		_torch_light.light_color = Color(0.92, 1.0, 0.94)
 		_torch_light.spot_range = 24.0
-		_torch_light.spot_angle = 25.0
-		_torch_light.spot_attenuation = 1.2
+		_torch_light.spot_angle = LevelBase.TORCH_HALF + 3.0
+		_torch_light.spot_attenuation = 1.0
 		_torch_light.spot_angle_attenuation = 1.6
 		_torch_light.shadow_enabled = false
 		player.cam.add_child(_torch_light)
@@ -469,6 +470,7 @@ func _feed_torch() -> void:
 		_torch_light.light_cull_mask = Geo.VIS_ACTOR | (1 if level and level.torch_world else 0)
 	if post:
 		post.set_shader_param("nv_gain", 3.2 if on else 22.0)
+		post.set_shader_param("night_lift", NIGHT_LIFT if on else 0.0)
 	if not on or cam == null:
 		_torch_sway.reset()
 		return

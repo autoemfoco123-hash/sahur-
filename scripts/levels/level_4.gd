@@ -141,14 +141,14 @@ const ROOM_ENV = {
 	"tint": Vector3(1.0, 1.0, 1.02), "contrast": 1.05, "saturation": 0.95,
 }
 const ROOM_ENV_DARK = {
-	"bg": Color(0, 0, 0), "ambient": Color(0.8, 0.88, 1.0), "ambient_energy": 0.025,
+	"bg": Color(0, 0, 0), "ambient": Color(0.8, 0.88, 1.0), "ambient_energy": 0.07,      # LevelBase.DARK_AMBIENT
 	"fog_color": Color(0, 0, 0), "fog_begin": 10.0, "fog_end": 40.0, "fog_curve": 1.0,
 	"tint": Vector3(1.0, 1.0, 1.02), "contrast": 1.08, "saturation": 0.95,
 }
 # the night side: no sun, the cloud tops a dim brown far below, lightning now and then
 const JUPITER_ENV_DARK = {
 	"sky": "res://textures/sky_jupiter_night.png", "sky_contribution": 0.0,
-	"ambient": Color(1.0, 0.85, 0.7), "ambient_energy": 0.03,
+	"ambient": Color(1.0, 0.85, 0.7), "ambient_energy": 0.084,       # LevelBase.DARK_AMBIENT * 1.2
 	"fog_color": Color(0.012, 0.008, 0.005), "fog_begin": 30.0, "fog_end": 300.0, "fog_curve": 1.4,
 	"tint": Vector3(1.03, 1.0, 0.95), "contrast": 1.1, "saturation": 1.05,
 }
@@ -591,7 +591,7 @@ void fragment() {
 """
 	cm.shader = sh
 	cm.set_shader_param("clouds", load("res://textures/clouds_jupiter.png"))
-	cm.set_shader_param("dim", 1.0 if not dark else 0.045)
+	cm.set_shader_param("dim", 1.0 if not dark else 0.09)
 	_cloud_m = cm
 	var pm = PlaneMesh.new()
 	pm.size = Vector2(4000, 4000)
@@ -1190,7 +1190,7 @@ func _unbolt() -> void:
 		_jsun.light_energy = 1.2
 	_bolting = false
 	if _cloud_m and dark:
-		_cloud_m.set_shader_param("dim", 0.045)
+		_cloud_m.set_shader_param("dim", 0.09)
 
 
 func _teleport() -> void:

@@ -30,7 +30,7 @@ var _num_font: DynamicFont
 func build() -> void:
 	mono = true
 	env({
-		"bg": Color(0, 0, 0), "ambient": Color(1, 1, 1), "ambient_energy": 0.3 if not dark else 0.025,
+		"bg": Color(0, 0, 0), "ambient": Color(1, 1, 1), "ambient_energy": 0.3 if not dark else DARK_AMBIENT,
 		"fog_color": Color(0, 0, 0), "fog_begin": 4.0, "fog_end": 27.0, "fog_curve": 1.3,
 		"tint": Vector3(1.03, 1.0, 0.97), "contrast": 1.18, "saturation": 1.0, "mono": true,
 	})

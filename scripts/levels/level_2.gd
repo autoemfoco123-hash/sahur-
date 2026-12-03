@@ -80,7 +80,7 @@ func build() -> void:
 		# lamps the only lights for a mile
 		env({
 			"sky": "res://textures/sky_bliss_night.png", "sky_contribution": 0.0,
-			"ambient": Color(0.45, 0.55, 0.85), "ambient_energy": 0.03,
+			"ambient": Color(0.45, 0.55, 0.85), "ambient_energy": DARK_AMBIENT * 1.2,
 			"fog_color": Color(0.008, 0.01, 0.02), "fog_begin": 14.0, "fog_end": 34.0 if Mats.potato() else 70.0, "fog_curve": 1.3,
 			"exposure": 1.0, "white": 5.0,
 			"tint": Vector3(0.96, 1.0, 1.04), "contrast": 1.08, "saturation": 1.0,

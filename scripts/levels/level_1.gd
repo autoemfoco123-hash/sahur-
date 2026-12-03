@@ -18,7 +18,7 @@ var _ktear = 0.0          # how torn the tape is here (this machine): a key is c
 func build() -> void:
 	env({
 		"ambient": Color(0.95, 0.72, 0.5) if not dark else Color(0.6, 0.5, 0.42),
-		"ambient_energy": (0.5 if Mats.potato() else 0.36) if not dark else 0.025,
+		"ambient_energy": (0.5 if Mats.potato() else 0.36) if not dark else DARK_AMBIENT,
 		"fog_color": Color(0.11, 0.075, 0.05) if not dark else Color(0, 0, 0), "fog_begin": 4.0 if Mats.potato() else 5.0, "fog_end": 30.0 if Mats.potato() else 44.0, "fog_curve": 1.5,
 		"tint": Vector3(1.05, 0.98, 0.86), "contrast": 1.08, "saturation": 1.0,
 	})

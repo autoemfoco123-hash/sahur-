@@ -11,6 +11,10 @@ extends Node
 const DOOR_W = 1.3
 const DOOR_H = 2.2
 const MISSION_POINTS = 300
+## Dark sectors: what is left to see outside the torch (the environment's ambient light).
+const DARK_AMBIENT = 0.07
+## The goggle torch: the half angle of its circle, in degrees (the Keys are watched inside it).
+const TORCH_HALF = 30.0
 
 var world
 var rng: RandomNumberGenerator
@@ -59,7 +63,7 @@ func build() -> void:
 
 ## Torch i (0: yours, 1: the nearest teammate's): from the eye along dir, strength 0..1.
 ## Shaders take it as torch<i> (eye xyz, strength) and torch<i>d (dir xyz, cos of the half angle).
-func set_torch(i: int, eye: Vector3, dir: Vector3, strength: float, half_deg := 22.0) -> void:
+func set_torch(i: int, eye: Vector3, dir: Vector3, strength: float, half_deg := TORCH_HALF) -> void:
 	var b = get("bake")
 	if b:
 		b.set_torch(i, eye, dir, strength, half_deg)

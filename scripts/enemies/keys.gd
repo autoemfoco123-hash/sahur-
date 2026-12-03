@@ -94,8 +94,8 @@ func _watched() -> bool:
 		if d > (24.0 if torch else 45.0):
 			continue
 		if torch:
-			# the beam (22 degrees) and a little of its rim; the whole key counts, not just its face
-			var reach = deg2rad(27.0) + atan2(0.9, d)
+			# the beam and a little of its rim; the whole key counts, not just its face
+			var reach = deg2rad(LevelBase.TORCH_HALF + 5.0) + atan2(0.9, d)
 			if d < 3.2:
 				reach = max(reach, deg2rad(52.0))
 			if t.fwd.dot(to / d) < cos(reach):

@@ -18,6 +18,7 @@ uniform float pulse = 0.0;
 uniform float grain = 0.01;
 uniform float nv = 0.0;
 uniform float nv_gain = 22.0;
+uniform float night_lift = 0.0;   // dark sectors: the shadows opened a little (0 = as metered)
 uniform float ca_amount = 1.0;      // chromatic aberration (0 = none)
 uniform float invert = 0.0;         // the world in negative (a 67 call)
 uniform float danger_red = 1.0;     // 0 in the monochrome sectors: danger darkens, never reddens
@@ -108,6 +109,8 @@ void fragment() {
 		float gain = clamp(0.27 / max(avg, 0.004), 1.0, nv_gain);
 		vec3 amp = col * gain;
 		amp = amp / (1.0 + amp * 0.35) * 1.18;
+		// the low end lifted most (pow < 1): what the torch misses is dim, not gone; true black stays black
+		amp = pow(max(amp, vec3(0.0)), vec3(1.0 - night_lift));
 		float al = dot(amp, vec3(0.299, 0.587, 0.114));
 		amp = mix(vec3(al), amp, 0.9) * vec3(0.97, 1.0, 1.03);
 		vec2 px = floor(SCREEN_UV * res);

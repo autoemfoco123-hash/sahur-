@@ -43,7 +43,7 @@ var pillar_ratio = 0.45   # free-standing pillars at empty corners
 func build() -> void:
 	env({
 		"ambient": Color(0.92, 0.88, 0.62) if not dark else Color(0.5, 0.6, 0.55),
-		"ambient_energy": (0.62 if Mats.potato() else 0.42) if not dark else 0.025,
+		"ambient_energy": (0.62 if Mats.potato() else 0.42) if not dark else DARK_AMBIENT,
 		"fog_color": Color(0.62, 0.6, 0.42) if not dark else Color(0.0, 0.0, 0.0), "fog_begin": 6.0 if Mats.potato() else 8.0, "fog_end": 34.0 if Mats.potato() else 60.0, "fog_curve": 1.4 if Mats.potato() else 1.7,
 		"tint": Vector3(1.03, 1.0, 0.86), "contrast": 1.05, "saturation": 1.0,
 	})

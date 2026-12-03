@@ -198,7 +198,7 @@ func set_dark(on: bool) -> void:
 
 
 ## Torch i (0: yours, 1: a teammate's): from the eye, along dir, a circle of half angle deg.
-func set_torch(i: int, eye: Vector3, dir: Vector3, strength: float, half_deg := 22.0) -> void:
+func set_torch(i: int, eye: Vector3, dir: Vector3, strength: float, half_deg := 30.0) -> void:
 	var a = Plane(eye.x, eye.y, eye.z, strength)
 	var d = Plane(dir.x, dir.y, dir.z, cos(deg2rad(half_deg)))
 	if a == _torch[i * 2] and d == _torch[i * 2 + 1]:

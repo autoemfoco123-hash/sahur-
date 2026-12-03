@@ -96,7 +96,7 @@ func build() -> void:
 	extent = Vector2(N * TILE, N * TILE)
 	center = origin + Vector3(extent.x * 0.5, 0, extent.y * 0.5)
 	env({
-		"bg": Color(0, 0, 0), "ambient": Color(1, 1, 1), "ambient_energy": 0.26 if not dark else 0.03,
+		"bg": Color(0, 0, 0), "ambient": Color(1, 1, 1), "ambient_energy": 0.26 if not dark else DARK_AMBIENT * 1.2,
 		"fog_color": Color(0.012, 0.012, 0.012) if not dark else Color(0, 0, 0), "fog_begin": 14.0, "fog_end": 95.0, "fog_curve": 1.25,
 		"tint": Vector3(1.02, 1.0, 0.98), "contrast": 1.22, "saturation": 1.0, "mono": true,
 	})
@@ -201,7 +201,7 @@ func _lit_mat(mode: int, tex: String, scale: float, tint: float) -> ShaderMateri
 	# dark: the hanging lamps are dead. What is left is its red glow, the anchors you switch on
 	# (each one lights its corner for good) and your torch
 	m.set_shader_param("lamp_power", LAMP_POWER if not dark else 0.0)
-	m.set_shader_param("ambient", ARENA_AMBIENT if not dark else 0.012)
+	m.set_shader_param("ambient", ARENA_AMBIENT if not dark else 0.03)
 	lit_mats.append(m)
 	torch_mat(m)
 	return m
