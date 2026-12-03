@@ -56,6 +56,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rows = ButtonGroup.new()
 	_build_card()
+	card.visible = false          # Game.menu_up shows it once the menu is safely on the screen
 	_build_shop()
 	shop.visible = false
 	Wallet.connect("changed", self, "_refresh")
@@ -139,13 +140,25 @@ func _build_card() -> void:
 	v.add_child(card_note)
 
 
+## The card on the menu's right (coins, your suit). Where it once took the game down
+## (Game.safe_card) it only comes with the shop.
+func show_card() -> void:
+	if card.visible:
+		return
+	card.visible = true
+	card.modulate.a = 0.0
+	create_tween().tween_property(card, "modulate:a", 1.0, 0.35)
+	model_skin = ""
+	_preview()
+
+
 ## The 3d turntable: not on potato, nor where it once took the game down (Game.safe_preview).
 func turntable_wanted() -> bool:
 	return not Game.safe_preview and not Mats.potato()
 
 
 func start_turntable() -> void:
-	if vp or not turntable_wanted():
+	if vp or not turntable_wanted() or not card.visible:
 		return
 	var vpc = ViewportContainer.new()
 	UI.full_rect(vpc)
@@ -309,6 +322,7 @@ func open() -> void:
 		return
 	shop.visible = true
 	wardrobe_btn.visible = false
+	show_card()
 	_tab(tab)
 	tab_btns[tab].pressed = true
 	emit_signal("opened")
@@ -324,6 +338,8 @@ func close() -> void:
 	sel = ""
 	_preview()
 	_refresh()
+	if Game.safe_card:
+		card.visible = false
 	emit_signal("closed")
 
 
@@ -495,6 +511,8 @@ func _preview() -> void:
 
 
 func _show_model(skin: String) -> void:
+	if not card.visible:
+		return
 	if not vp:
 		flat.texture = portrait(skin)
 		flat.visible = true

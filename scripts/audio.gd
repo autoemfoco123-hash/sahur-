@@ -25,6 +25,7 @@ var _scaring = false
 
 func _ready() -> void:
 	pause_mode = Node.PAUSE_MODE_PROCESS
+	Game.trace("audio")
 	_setup_buses()
 	for i in 4:
 		var p = AudioStreamPlayer.new()

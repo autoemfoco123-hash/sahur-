@@ -75,6 +75,7 @@ var _ping_t = 0.0
 
 func _ready() -> void:
 	pause_mode = Node.PAUSE_MODE_PROCESS
+	Game.trace("net")
 	process_priority = 100        # after every other script: flush what they sent this frame
 	room = load("res://scripts/room.gd").new()
 	room.name = "Room"

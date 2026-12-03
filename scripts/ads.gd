@@ -21,6 +21,7 @@ var last_error = ""
 
 func _ready() -> void:
 	pause_mode = Node.PAUSE_MODE_PROCESS
+	Game.trace("ads")
 	_fake = OS.is_debug_build() and ("fakeads" in OS.get_cmdline_args() or "--fakeads" in OS.get_cmdline_args())
 	if _fake:
 		loaded = true

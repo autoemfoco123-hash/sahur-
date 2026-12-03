@@ -44,15 +44,20 @@ var force_touch = false
 
 ## Safe graphics. A launch that dies before its menu has been on the screen a few seconds (a
 ## graphics driver that cannot take something new) leaves BOOT_PATH behind, saying how far it got;
-## the next launch turns that part off on this machine for good (SAFE_PATH):
-##   "menu"  died drawing the menu: the world shaders lose their extras (safe_gfx: the lens
-##           patterns, the flare's glow, the night lift) and the wardrobe shows pictures (safe_preview)
-##   "ward"  died once the wardrobe's 3d turntable was up: pictures instead of it
-## "safe" on the command line forces both (Sahur (safe mode).bat on Windows).
+## the next launch turns that part off on this machine for good (SAFE_PATH). The menu comes up
+## in steps (menu_up), each one drawn for a while before the next:
+##   "menu"  the hallway and the buttons. Died there: the world shaders lose their extras
+##           (safe_gfx: the lens patterns, the flare's glow, the night lift), pictures in the
+##           wardrobe (safe_preview); died there again: no wardrobe card on the menu (safe_card)
+##   "card"  the wardrobe card (coins, your suit). Died there: the card only comes with the shop
+##   "ward"  the card's 3d turntable. Died there: a picture instead
+## "safe" on the command line turns everything off (Sahur (safe mode).bat on Windows). Every
+## step is in the log (user://logs/godot.log), flushed line by line.
 const BOOT_PATH := "user://booting"
 const SAFE_PATH := "user://safe_graphics.cfg"
 var safe_gfx = false
 var safe_preview = false
+var safe_card = false
 var _boot = ""
 var _guard = false
 
@@ -77,10 +82,13 @@ func _ready() -> void:
 		call_deferred("_boot_server", args)
 	else:
 		_boot_guard(args)
-	print("sahur: gpu '%s' · graphics %s%s" % [VisualServer.get_video_adapter_name(), ["potato", "low", "high"][int(settings.gfx)],
-			(" · safe" if safe_gfx else "") + (" · flat wardrobe" if safe_preview else "")])
+	print("sahur: gpu '%s' (%s) · %s · %s · %d cpus · screen %s · graphics %s%s" % [VisualServer.get_video_adapter_name(),
+			VisualServer.get_video_adapter_vendor(), OS.get_video_driver_name(OS.get_current_video_driver()), OS.get_name(),
+			OS.get_processor_count(), OS.get_screen_size(), ["potato", "low", "high"][int(settings.gfx)],
+			(" · safe" if safe_gfx else "") + (" · flat wardrobe" if safe_preview else "") + (" · no card" if safe_card else "")])
 	load_save()
 	apply_settings()
+	trace("game")
 
 
 ## Mouse motion in real window pixels. The root viewport reports it in ui units
@@ -195,9 +203,11 @@ func _boot_guard(args: Array) -> void:
 	if cf.load(SAFE_PATH) == OK:
 		safe_gfx = bool(cf.get_value("safe", "shaders", false))
 		safe_preview = bool(cf.get_value("safe", "preview", false))
+		safe_card = bool(cf.get_value("safe", "card", false))
 	if "safe" in args:
 		safe_gfx = true
 		safe_preview = true
+		safe_card = true
 	# exported games only (tests and the editor are killed half way all the time), or "bootguard"
 	_guard = not OS.is_debug_build() or "bootguard" in args
 	if not _guard:
@@ -209,11 +219,17 @@ func _boot_guard(args: Array) -> void:
 		printerr("sahur: the last launch stopped at '%s': safe graphics from now on" % was)
 		if was == "ward":
 			safe_preview = true
+		elif was == "card":
+			safe_card = true
+			safe_preview = true
 		else:
+			if safe_gfx:
+				safe_card = true      # safe shaders were not enough
 			safe_gfx = true
 			safe_preview = true
 		cf.set_value("safe", "shaders", safe_gfx)
 		cf.set_value("safe", "preview", safe_preview)
+		cf.set_value("safe", "card", safe_card)
 		cf.save(SAFE_PATH)
 	boot_stage("menu")
 
@@ -223,6 +239,7 @@ func boot_stage(stage: String) -> void:
 	if not _guard or stage == _boot:
 		return
 	_boot = stage
+	trace("stage '%s'" % stage)
 	var d = Directory.new()
 	if stage == "":
 		d.remove(BOOT_PATH)
@@ -233,29 +250,47 @@ func boot_stage(stage: String) -> void:
 		f.close()
 
 
-## The menu is on the screen: a few seconds of it, then the wardrobe's turntable for a few, then
-## this launch is known to be fine. Without the guard (tests, the editor) the turntable starts now.
+## The menu is on the screen: a few seconds of it, then the wardrobe card, then its turntable,
+## each drawn for a while; then this launch is known to be fine. Without the guard (tests, the
+## editor) and on later visits to the menu, all at once.
 func menu_up(wardrobe) -> void:
 	if not _guard or _boot != "menu":
 		if is_instance_valid(wardrobe):
+			if not safe_card:
+				wardrobe.show_card()
 			wardrobe.start_turntable()
 		return
 	yield(_settle(), "completed")
 	if _boot != "menu":
 		return
-	if is_instance_valid(wardrobe) and wardrobe.turntable_wanted():
+	if is_instance_valid(wardrobe) and not safe_card:
+		boot_stage("card")
+		wardrobe.show_card()
+		yield(_settle(), "completed")
+	if is_instance_valid(wardrobe) and wardrobe.turntable_wanted() and not safe_card:
 		boot_stage("ward")
 		wardrobe.start_turntable()
 		yield(_settle(), "completed")
 	boot_stage("")
+	trace("ok")
 
 
 ## 30 frames really drawn and 3 s gone (on a slow driver the first frame alone can take seconds).
 func _settle() -> void:
 	var f0 = Engine.get_frames_drawn()
 	var t0 = OS.get_ticks_msec()
+	var first = true
 	while Engine.get_frames_drawn() - f0 < 30 or OS.get_ticks_msec() - t0 < 3000:
 		yield(get_tree(), "idle_frame")
+		if first and Engine.get_frames_drawn() > f0:
+			first = false
+			trace("%s: first frame drawn" % _boot)
+
+
+## A step of the launch, in the log (a crash leaves the last one there).
+func trace(step: String) -> void:
+	if _guard:
+		print("sahur: boot · %s · %d ms" % [step, OS.get_ticks_msec()])
 
 
 func _exit_tree() -> void:

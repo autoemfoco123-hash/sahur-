@@ -51,6 +51,7 @@ func _ready() -> void:
 func _setup() -> void:
 	if Net.dedicated or "--server" in OS.get_cmdline_args():
 		return
+	Game.trace("menu: hallway")
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	get_tree().paused = false
 	Audio.silence_all(false)
@@ -91,8 +92,10 @@ func _setup() -> void:
 	add_child(bake)
 	bake.build(Rect2(-32, -60, 64, 64), lamp_xz, walls)
 	om.commit(self, bake.office_mats(2.75, env))
+	Game.trace("menu: lights")
 	for p in lamp_pos:
 		_lights.append(Geo.lamp_light(self, p, bake, 1.8))
+	Game.trace("menu: tung")
 	tung = TungModel.build()
 	Models.set_layers(tung, 1 | Geo.VIS_ACTOR)
 	add_child(tung)
@@ -108,6 +111,7 @@ func _setup() -> void:
 	var rect = ColorRect.new()
 	UI.full_rect(rect)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Game.trace("menu: goggles")
 	post = ShaderMaterial.new()
 	post.shader = Mats.lit("res://scripts/post.shader")
 	post.set_shader_param("intensity", float(Game.settings.post))
@@ -116,7 +120,9 @@ func _setup() -> void:
 	post.set_shader_param("samples", 1.0)
 	rect.material = post
 	pl.add_child(rect)
+	Game.trace("menu: buttons")
 	_build_ui()
+	Game.trace("menu: built")
 	# the menu theme, with the fluorescent hum of the hallway underneath
 	Audio.ambient("amb_menu", -2.0, 0)
 	Audio.ambient("amb_hall", -17.0, 1)

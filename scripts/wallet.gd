@@ -81,6 +81,7 @@ var _off = false
 
 func _ready() -> void:
 	pause_mode = Node.PAUSE_MODE_PROCESS
+	Game.trace("wallet")
 	_off = "--server" in OS.get_cmdline_args() or "server" in OS.get_cmdline_args()
 	if not _off:
 		_load()
