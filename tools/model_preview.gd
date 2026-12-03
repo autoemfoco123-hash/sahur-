@@ -8,6 +8,8 @@ var cam: Camera
 var pivot: Spatial
 var angles = [0.0, 35.0, 90.0, 180.0]
 var arms = -99.0
+var jaw = -1.0            # keys: jaw open 0..1
+var close = false         # the camera up at the face
 
 
 func _initialize() -> void:
@@ -18,6 +20,10 @@ func _initialize() -> void:
 			out = a.substr(4)
 		elif a.begins_with("arms="):
 			arms = float(a.substr(5))
+		elif a.begins_with("jaw="):
+			jaw = float(a.substr(4))
+		elif a == "close":
+			close = true
 
 
 func _setup() -> void:
@@ -41,6 +47,10 @@ func _setup() -> void:
 			var j = model.find_node(nm, true, false)
 			if j:
 				j.rotation.x = arms
+	if jaw >= 0.0:
+		var j = model.find_node("jaw", true, false)
+		if j:
+			j.translation.y = -jaw * 0.17
 	var top = SpotLight.new()
 	top.light_energy = 3.0
 	top.spot_range = 8.0
@@ -61,6 +71,10 @@ func _setup() -> void:
 	var h = model.get_meta("height") if model.has_meta("height") else 2.0
 	cam.translation = Vector3(0, h * 0.62, -h * 1.55)
 	cam.look_at(Vector3(0, h * 0.55, 0), Vector3.UP)
+	if close and model.has_meta("face_y"):
+		var fy = model.get_meta("face_y")
+		cam.translation = Vector3(0, fy, -1.5)
+		cam.look_at(Vector3(0, fy, 0), Vector3.UP)
 	cam.current = true
 
 

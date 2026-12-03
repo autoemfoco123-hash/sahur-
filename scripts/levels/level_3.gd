@@ -30,7 +30,7 @@ var _num_font: DynamicFont
 func build() -> void:
 	mono = true
 	env({
-		"bg": Color(0, 0, 0), "ambient": Color(1, 1, 1), "ambient_energy": 0.3,
+		"bg": Color(0, 0, 0), "ambient": Color(1, 1, 1), "ambient_energy": 0.3 if not dark else 0.025,
 		"fog_color": Color(0, 0, 0), "fog_begin": 4.0, "fog_end": 27.0, "fog_curve": 1.3,
 		"tint": Vector3(1.03, 1.0, 0.97), "contrast": 1.18, "saturation": 1.0, "mono": true,
 	})
@@ -96,16 +96,20 @@ func build() -> void:
 	if has_entry:
 		lxz.append(Vector2(origin.x + 1.0, entry_z))
 	bake.build(Rect2(o2() + Vector2(-1.6, -1.6), size + Vector2(3.2, 3.2)), lxz, walls2d, 0.95)
-	ink_light = {"light_tint": Vector3(1, 1, 1), "exposure": 1.0, "ambient": 0.03}
+	# (in the dark: paper-white walls a metre off would blind you under the full torch)
+	var expo = 1.0 if not dark else 0.62
+	ink_light = {"light_tint": Vector3(1, 1, 1), "exposure": expo, "ambient": 0.03}
 	om.commit(geo, bake.office_mats(H, world.env, {
 		"tex": {"floor": ["floor_67", 3.0], "wall": ["wall_67", 2.2], "ceiling": ["ceiling_67", 3.0], "panel": ["panel", 0.6]},
-		"tint": Vector3(1, 1, 1), "exposure": 1.0, "ambient": 0.03, "mono": true,
+		"tint": Vector3(1, 1, 1), "exposure": expo, "ambient": 0.03, "mono": true,
 	}))
-	for lp in lamp_pos:
-		lights.append(Geo.lamp_light(world, lp, bake, rng.randf_range(1.3, 1.6), Color(1, 1, 1)))
+	bake.set_dark(dark)
+	if not dark:
+		for lp in lamp_pos:
+			lights.append(Geo.lamp_light(world, lp, bake, rng.randf_range(1.3, 1.6), Color(1, 1, 1)))
 	_gate_visuals()
 	_numeral_visuals()
-	note(sp + Vector3(0.7, 0.0, -0.7), "hush · descent briefing · sector 3\n\nno colour down here. only you.\nthe walls say it. the floor says it. the air says it.\n\nsubject '67' does not walk the corridors. it goes through them.\nwhen it calls a number, the maze obeys:\nthe black gates with that number sink, the others rise.\nthe way out is a different way every call.\n\nthe six and the seven are down here,\neach behind gates of its own number. bring them back.\nshout, and it comes for you.")
+	note(sp + Vector3(0.7, 0.0, -0.7), "hush · descent briefing · sector 3\n\nno colour down here. no light either. only you.\nthe walls say it. the floor says it. the air says it.\n\nsubject '67' does not walk the corridors. it goes through them.\nwhen it calls a number, the maze obeys:\nthe black gates with that number sink, the others rise.\nthe way out is a different way every call.\n\nthe six and the seven are down here,\neach behind gates of its own number. bring them back.\nshout, and it comes for you.")
 	var pts = scatter_points(6, sp, 14.0, 0.0)
 	if pts.size() > 0:
 		note(pts[0], "i counted. it calls every twenty seconds or so.\nsix, then seven, then six.\nit never calls the same number twice.\n\nwhen the picture goes negative, the walls are moving.\ndon't stand in a gate.\n\n- operative 07")
@@ -261,7 +265,7 @@ func _build_gates() -> void:
 ## floor as a black strip with the number on it.
 func _gate_visuals() -> void:
 	var m = SpatialMaterial.new()
-	m.flags_unshaded = true
+	m.flags_unshaded = not dark          # in the dark: a black wall your torch finds in front of you
 	m.albedo_texture = load("res://textures/gate_67.png")
 	m.albedo_color = Color(0.62, 0.62, 0.62)
 	m.uv1_triplanar = true
@@ -289,7 +293,7 @@ func _gate_visuals() -> void:
 		var top = _digit(root, str(g.n), 0.0022)
 		top.translation = Vector3(0, H + 0.004, 0)
 		top.rotation = Vector3(-PI * 0.5, 0.0 if g.along_x else PI * 0.5, 0)
-		Models.set_layers(root, 1)
+		Models.set_layers(root, 1 if not dark else 1 | Geo.VIS_ACTOR)
 		g.root = root
 
 
@@ -299,7 +303,7 @@ func _digit(parent: Spatial, text: String, ps: float) -> Label3D:
 	l.font = _num_font
 	l.pixel_size = ps
 	l.modulate = Color(0.85, 0.85, 0.85)
-	l.shaded = false
+	l.shaded = dark
 	l.double_sided = false
 	l.alpha_cut = Label3D.ALPHA_CUT_DISCARD
 	parent.add_child(l)
@@ -423,9 +427,13 @@ func _air_digits() -> void:
 	m.flags_transparent = true
 	m.flags_unshaded = true
 	m.albedo_texture = load("res://textures/67_glyphs.png")
-	m.albedo_color = Color(0.75, 0.75, 0.75, 0.55)
+	m.albedo_color = Color(0.75, 0.75, 0.75, 0.55) if not dark else Color(1, 1, 1, 0.8)
 	qm.material = m
 	p.mesh = qm
+	if dark:
+		# only where a torch catches them: digits drifting in the beam like dust
+		m.flags_unshaded = false
+		p.layers = Geo.VIS_ACTOR
 	p.add_to_group("dust")
 	player().add_child(p)
 	p.translation = Vector3(0, 1.3, 0)

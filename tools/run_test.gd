@@ -17,6 +17,7 @@ var _dcam: Camera = null   # dolly: a film camera gliding between two points (pl
 var _dolly = null
 var _sweep = null          # sweep<deg>_<frames>: a smooth head turn (ease in / out), real player
 var _steer = null          # steer: the real player walks the ir arrows' route, turning at corners
+var _awake = []           # keysleep: the keys a wake<i> action let go
 var _fear = -1.0           # fear<x>: the level's danger held at x (a frozen Tung frightens no one)
 var _rec_log: File
 var _rec_seen := {}
@@ -170,6 +171,14 @@ func _idle(_d: float) -> bool:
 	if auto4 != "" and n % 15 == 0:
 		_auto4()
 	_dolly_step()
+	if "keysleep" in OS.get_cmdline_args():
+		# every key asleep except the ones a wake<i> action woke (key tests that must not end in a death)
+		var wk = root.find_node("World", true, false)
+		if wk and wk.player and wk.levels.size() > wk.my_sector and wk.levels[wk.my_sector].get("keys"):
+			var ks = wk.levels[wk.my_sector].keys
+			for i in ks.size():
+				if is_instance_valid(ks[i]) and not i in _awake:
+					ks[i].dormant = 1e9
 	if "torchlog" in OS.get_cmdline_args() and n > 150:
 		var wt = root.find_node("World", true, false)
 		if wt and wt._torch_sway:
@@ -402,6 +411,8 @@ func _event(act: String) -> void:
 		w.player.velocity = Vector3.ZERO
 		if xz.size() > 2:
 			w.player.set_look(deg2rad(float(xz[2])), deg2rad(float(xz[3])) if xz.size() > 3 else 0.0)
+	elif act == "bolt":
+		w.levels[w.my_sector]._bolt_t = 0.0      # sector 4: lightning, now
 	elif act.begins_with("j4relay"):
 		w.levels[w.my_sector]._use_relay(int(act.substr(7)))
 	elif act == "j4case":
@@ -678,6 +689,11 @@ func _event(act: String) -> void:
 		print("grade ", w.photo._grade())
 	elif act == "photo":
 		w.photo.take()
+	elif act.begins_with("wake") and act.substr(4).is_valid_integer():
+		var lv = w.levels[w.my_sector]
+		var i = int(act.substr(4))
+		_awake.append(i)
+		lv.keys[i].dormant = 0.0
 	elif act.begins_with("keyfront"):
 		# one key (keyfront1 = keys[1]) 2.6 m in front of you, facing you, held still
 		var lv = w.levels[w.my_sector]
@@ -692,14 +708,33 @@ func _event(act: String) -> void:
 		k.look_at(pl.global_transform.origin, Vector3.UP)
 		k.rotation.x = 0
 	elif act.begins_with("tokey"):
-		# stand 3 m from key i (as it is: not moved, not frozen), aiming the camera at its face
+		# stand 3 m from key i (as it is: not moved, not frozen), aiming the camera at its face.
+		# tokey<i>_<m>: m metres off, down whichever way from it is open longest
 		var lv = w.levels[w.my_sector]
-		var k = lv.keys[int(act.substr(5))]
+		var parts = act.substr(5).split("_")
+		var k = lv.keys[int(parts[0])]
 		var kp: Vector3 = k.global_transform.origin
 		var fwd = -k.global_transform.basis.z
 		fwd.y = 0
 		var side = act.find("back") < 0
 		var at = kp + (fwd.normalized() if side else -fwd.normalized()) * 3.0
+		if parts.size() > 1 and parts[1].is_valid_float():
+			var want = float(parts[1])
+			var best = 0.0
+			var space = w.get_world().direct_space_state
+			for di in 16:
+				var dv = Vector3(sin(TAU * di / 16.0), 0, cos(TAU * di / 16.0))
+				var from = kp + Vector3(0, 1.3, 0)
+				var hit = space.intersect_ray(from, from + dv * (want + 1.0), [k, w.player], 1)    # (1: Geo.LAYER_WORLD)
+				var free = from.distance_to(hit.position) - 0.7 if not hit.empty() else want
+				if min(free, want) > best + 0.3:
+					best = min(free, want)
+					at = kp + dv * best
+			print("tokey: %.1f m" % best)
+			# and it faces you down there (an edge-on key is a sliver in the dark)
+			k.look_at(Vector3(at.x, kp.y, at.z), Vector3.UP)
+			if k.get("_hold_xf") != null and k.model:
+				k._hold_xf = k.model.global_transform
 		w.player.global_transform.origin = at + Vector3(0, 0.1, 0)
 		var face = k.model.global_transform.xform(Vector3(0, k.model.get_meta("face_y"), 0))
 		var to = face - (at + Vector3(0, 1.6, 0))

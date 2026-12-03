@@ -30,6 +30,11 @@ uniform vec4 anc2 = vec4(0.0);
 uniform vec4 anc3 = vec4(0.0);
 uniform float ambient = 0.1;
 uniform float photo_gain = 1.0;           // the field camera's auto exposure (the shutter frame only)
+uniform float dark = 0.0;                 // the lamps are dead: the goggles' torches (and the rest above)
+uniform vec4 torch0;                      // a goggle torch: eye x, y, z, strength
+uniform vec4 torch0d;                     // its direction xyz, cos of the half angle
+uniform vec4 torch1;                      // a teammate's torch
+uniform vec4 torch1d;
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -61,6 +66,24 @@ float pool(vec4 a, float r) {
 	vec3 v = a.xyz - wpos;
 	float d = length(v);
 	return a.w * max(dot(wnrm, v / max(d, 0.001)), 0.0) * (1.0 - smoothstep(0.0, r, d));
+}
+
+// the goggles' IR torch (as in world_lit.shader): a hard-ish circle where you look
+float torch_e(vec4 tp, vec4 td, vec3 p, vec3 n) {
+	if (tp.w <= 0.0) {
+		return 0.0;
+	}
+	vec3 L = p - tp.xyz;
+	float d = max(length(L), 0.001);
+	vec3 ld = L / d;
+	float c = dot(ld, td.xyz);
+	float x = clamp((c - td.w) / (1.0 - td.w), 0.0, 1.0);
+	float cone = smoothstep(0.0, 0.22, x) * (0.45 + 0.55 * x * x);
+	float rim = smoothstep(td.w - 0.05, td.w, c) * 0.06;
+	float near = 0.1 * (1.0 - smoothstep(0.6, 3.2, d));
+	float fall = 1.0 / (1.0 + d * d * 0.11);
+	float lam = max(dot(n, -ld), 0.0);
+	return tp.w * ((cone + rim) * fall + near) * (0.25 + 0.75 * lam);
 }
 
 void fragment() {
@@ -100,5 +123,9 @@ void fragment() {
 		G = glow.w * max(dot(wnrm, v / max(d, 0.001)), 0.0) * (1.0 - smoothstep(0.0, 16.0, d));
 	}
 	vec3 light = vec3(E + ambient) + vec3(0.9, 0.95, 1.0) * A * 0.8 + vec3(1.0, 0.12, 0.06) * G;
+	if (dark > 0.0) {
+		float te = (torch_e(torch0, torch0d, wpos, wnrm) + torch_e(torch1, torch1d, wpos, wnrm)) * 1.35;
+		light += vec3(0.92, 1.0, 0.94) * te / (1.0 + te * 0.9) * 1.25 * dark;
+	}
 	ALBEDO = alb * light * photo_gain;
 }

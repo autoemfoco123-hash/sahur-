@@ -10,10 +10,40 @@ uniform vec4 tip_col : hint_color = vec4(0.46, 0.7, 0.19, 1.0);
 uniform vec2 wind_dir = vec2(0.83, 0.55);
 uniform float wind = 1.0;
 uniform vec2 fade = vec2(22.0, 30.0);
+uniform float dark = 0.0;                 // the field at night: only the goggles' torches light it
+uniform vec4 torch0;                      // a goggle torch: eye x, y, z, strength
+uniform vec4 torch0d;                     // its direction xyz, cos of the half angle
+uniform vec4 torch1;                      // a teammate's torch
+uniform vec4 torch1d;
 
 varying float hgt;
 varying float gust;
 varying vec3 tint;
+
+// the goggles' IR torch (as in world_lit.shader): a hard-ish circle where you look
+float torch_e(vec4 tp, vec4 td, vec3 p, vec3 n) {
+	if (tp.w <= 0.0) {
+		return 0.0;
+	}
+	vec3 L = p - tp.xyz;
+	float d = max(length(L), 0.001);
+	vec3 ld = L / d;
+	float c = dot(ld, td.xyz);
+	float x = clamp((c - td.w) / (1.0 - td.w), 0.0, 1.0);
+	float cone = smoothstep(0.0, 0.22, x) * (0.45 + 0.55 * x * x);
+	float rim = smoothstep(td.w - 0.05, td.w, c) * 0.06;
+	float near = 0.1 * (1.0 - smoothstep(0.6, 3.2, d));
+	float fall = 1.0 / (1.0 + d * d * 0.11);
+	float lam = max(dot(n, -ld), 0.0);
+	return tp.w * ((cone + rim) * fall + near) * (0.25 + 0.75 * lam);
+}
+
+vec3 torch_light(vec3 view_pos, vec3 view_nrm, mat4 cam) {
+	vec3 wp = (cam * vec4(view_pos, 1.0)).xyz;
+	vec3 wn = normalize((cam * vec4(view_nrm, 0.0)).xyz);
+	float te = (torch_e(torch0, torch0d, wp, wn) + torch_e(torch1, torch1d, wp, wn)) * 1.35;
+	return vec3(0.92, 1.0, 0.94) * (te / (1.0 + te * 0.9) * 1.25 * dark);
+}
 
 void vertex() {
 	hgt = UV.y;
@@ -44,4 +74,7 @@ void fragment() {
 	c += vec3(0.07, 0.08, 0.025) * gust * hgt;          // bent over, they catch the light
 	ALBEDO = c;
 	ROUGHNESS = 0.8;
+	if (dark > 0.0) {
+		EMISSION = c * torch_light(VERTEX, NORMAL, CAMERA_MATRIX) * 1.15;
+	}
 }

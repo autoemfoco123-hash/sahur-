@@ -96,8 +96,8 @@ func build() -> void:
 	extent = Vector2(N * TILE, N * TILE)
 	center = origin + Vector3(extent.x * 0.5, 0, extent.y * 0.5)
 	env({
-		"bg": Color(0, 0, 0), "ambient": Color(1, 1, 1), "ambient_energy": 0.26,
-		"fog_color": Color(0.012, 0.012, 0.012), "fog_begin": 14.0, "fog_end": 95.0, "fog_curve": 1.25,
+		"bg": Color(0, 0, 0), "ambient": Color(1, 1, 1), "ambient_energy": 0.26 if not dark else 0.03,
+		"fog_color": Color(0.012, 0.012, 0.012) if not dark else Color(0, 0, 0), "fog_begin": 14.0, "fog_end": 95.0, "fog_curve": 1.25,
 		"tint": Vector3(1.02, 1.0, 0.98), "contrast": 1.22, "saturation": 1.0, "mono": true,
 	})
 	boot_goggles = true
@@ -128,7 +128,7 @@ func build() -> void:
 	_build_pit()
 	_build_lamps()
 	_wall_numbers()
-	note(Vector3(origin.x + 2.6, 0.0, ent_z + 1.4), "hush · last briefing · sector 3.5\n\nthis is where the numbers come from.\nit lives in the pit. it will not come out. it does not need to.\n\nits shield: photos do nothing through it.\nthe four hush anchors in the corners break it.\nswitch on all four (e), then photograph its face (f). the better the photo, the more it hurts.\n\nred circle: get out.  low arm: jump.\nwhen it breathes in: get behind a pillar.\nwhen it calls a number: get off that number.")
+	note(Vector3(origin.x + 2.6, 0.0, ent_z + 1.4), "hush · last briefing · sector 3.5\n\nthis is where the numbers come from.\nthe lamps up there died with the last team.\nit lives in the pit. it will not come out. it does not need to.\n\nits shield: photos do nothing through it.\nthe four hush anchors in the corners break it.\nswitch on all four (e), then photograph its face (f). the better the photo, the more it hurts.\n\nred circle: get out.  low arm: jump.\nwhen it breathes in: get behind a pillar.\nwhen it calls a number: get off that number.")
 	ir_mark(Vector3(origin.x + 4.0, 0.02, ent_z), 0.0, "anchors in the corners", 110).rotation = Vector3(-PI / 2, -PI * 0.5, 0)
 
 
@@ -198,9 +198,12 @@ func _lit_mat(mode: int, tex: String, scale: float, tint: float) -> ShaderMateri
 	m.set_shader_param("ring_r", LAMP_RING)
 	m.set_shader_param("lamp_y", LAMP_Y - 0.8)
 	m.set_shader_param("lamp_n", LAMP_N)
-	m.set_shader_param("lamp_power", LAMP_POWER)
-	m.set_shader_param("ambient", ARENA_AMBIENT)
+	# dark: the hanging lamps are dead. What is left is its red glow, the anchors you switch on
+	# (each one lights its corner for good) and your torch
+	m.set_shader_param("lamp_power", LAMP_POWER if not dark else 0.0)
+	m.set_shader_param("ambient", ARENA_AMBIENT if not dark else 0.012)
 	lit_mats.append(m)
+	torch_mat(m)
 	return m
 
 
@@ -379,6 +382,8 @@ func _build_anchors() -> void:
 			var l2 = Geo.label3d(sb, "hush · anchor %d" % (i + 1), Vector3(0, 0.1, 0), 40, Color(0.85, 0.85, 0.85))
 			l2.rotation.y = s * PI * 0.5
 			l2.translation = Vector3(sin(s * PI * 0.5), 0, cos(s * PI * 0.5)) * -0.47 + Vector3(0, 0.1, 0)
+		if dark:
+			Models.set_layers(sb, 1 | Geo.VIS_ACTOR)      # a black pylon your torch finds
 		var light = Geo.omni(geo, p + Vector3(0, 3.6, 0), Color(1, 1, 1), 2.2, 10.0)
 		light.visible = false
 		a.light = light
@@ -417,8 +422,10 @@ func _build_lamps() -> void:
 		var p = center + Vector3(sin(a), 0, cos(a)) * LAMP_RING + Vector3(0, LAMP_Y, 0)
 		var shade = Models.part(geo, Models.cyl(0.5, 2.0, 1.4, 20, 1), shade_m, p)
 		shade.cast_shadow = GeometryInstance.SHADOW_CASTING_SETTING_OFF
-		Models.part(geo, Models.cyl(1.85, 1.85, 0.05, 20, 1), disc_m, p + Vector3(0, -0.72, 0))
 		Models.part(geo, Models.cyl(0.05, 0.05, WALL_H - p.y, 6, 1), shade_m, p + Vector3(0, (WALL_H - p.y) * 0.5 + 0.7, 0))
+		if dark:
+			continue         # dead: a black shade on a pole, twenty metres up
+		Models.part(geo, Models.cyl(1.85, 1.85, 0.05, 20, 1), disc_m, p + Vector3(0, -0.72, 0))
 		var sp = SpotLight.new()
 		sp.light_color = Color(1.0, 0.98, 0.95)
 		sp.light_energy = LAMP_ENERGY

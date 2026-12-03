@@ -26,6 +26,7 @@ var END = CUTSCENE + CRACK
 
 var khaby
 var sun: DirectionalLight
+var _night_sun: DirectionalLight   # dark: the sun is kept here until the sky goes red
 var halves = []           # [{root, body, sign}]
 var _crack = []           # Vector2(u, v): the jagged line down the middle
 var _fissure: Spatial
@@ -64,15 +65,28 @@ var _dust: CPUParticles
 
 
 func build() -> void:
-	env({
-		"sky": "res://textures/sky_bliss.png", "sky_contribution": 0.6,
-		"ambient": Color(0.74, 0.84, 1.0), "ambient_energy": 0.7 if Mats.potato() else 0.5,
-		"fog_color": Color(0.69, 0.8, 0.94), "fog_begin": 18.0 if Mats.potato() else 35.0, "fog_end": 34.0 if Mats.potato() else 420.0, "fog_curve": 1.7,
-		"fog_sun_color": Color(1.0, 0.93, 0.78), "fog_sun_amount": 0.4,
-		"exposure": 1.05, "white": 5.0, "dof_far": 140.0,
-		"tint": Vector3(1.0, 1.0, 1.0), "contrast": 1.06, "saturation": 1.08,
-	})
+	if not dark:
+		env({
+			"sky": "res://textures/sky_bliss.png", "sky_contribution": 0.6,
+			"ambient": Color(0.74, 0.84, 1.0), "ambient_energy": 0.7 if Mats.potato() else 0.5,
+			"fog_color": Color(0.69, 0.8, 0.94), "fog_begin": 18.0 if Mats.potato() else 35.0, "fog_end": 34.0 if Mats.potato() else 420.0, "fog_curve": 1.7,
+			"fog_sun_color": Color(1.0, 0.93, 0.78), "fog_sun_amount": 0.4,
+			"exposure": 1.05, "white": 5.0, "dof_far": 140.0,
+			"tint": Vector3(1.0, 1.0, 1.0), "contrast": 1.06, "saturation": 1.08,
+		})
+	else:
+		# the same field at night: the hills a black line under a navy sky, the grass only where
+		# a torch is pointing (terrain_bliss / grass_blade take the torches), the beacons' red
+		# lamps the only lights for a mile
+		env({
+			"sky": "res://textures/sky_bliss_night.png", "sky_contribution": 0.0,
+			"ambient": Color(0.45, 0.55, 0.85), "ambient_energy": 0.03,
+			"fog_color": Color(0.008, 0.01, 0.02), "fog_begin": 14.0, "fog_end": 34.0 if Mats.potato() else 70.0, "fog_curve": 1.3,
+			"exposure": 1.0, "white": 5.0,
+			"tint": Vector3(0.96, 1.0, 1.04), "contrast": 1.08, "saturation": 1.0,
+		})
 	boot_goggles = true
+	torch_gain = 0.6          # (the pale concrete wall a step away glares in the torch's real light)
 	greeter = ""
 	has_exit_door = false
 	revive_wakes = false
@@ -110,6 +124,13 @@ func build() -> void:
 	sun.directional_shadow_max_distance = 60.0
 	sun.visible = false
 	world.add_child(sun)
+	if dark:
+		# no sun at night (and no moon: a light over the whole field costs the grass a second
+		# pass). It comes up red when the ground tears (_crack_begin)
+		_night_sun = sun
+		_night_sun.light_color = Color(1.0, 0.25, 0.12)
+		_night_sun.light_energy = 0.0
+		sun = null
 	_build_fissure()
 	_grass_setup()
 	_birds_build()
@@ -160,10 +181,12 @@ func _pollen() -> void:
 	var m = SpatialMaterial.new()
 	m.params_billboard_mode = SpatialMaterial.BILLBOARD_PARTICLES
 	m.flags_transparent = true
-	m.flags_unshaded = true
+	m.flags_unshaded = not dark
 	m.albedo_color = Color(1.0, 0.98, 0.88, 0.75)
 	q.material = m
 	p.mesh = q
+	if dark:
+		p.layers = Geo.VIS_ACTOR      # seeds drifting through the beam, invisible outside it
 	p.add_to_group("dust")
 	player().add_child(p)
 	p.translation = Vector3(0, 1.0, 0)
@@ -294,6 +317,7 @@ func _build_terrain() -> void:
 		m.shader = load("res://scripts/terrain_bliss.shader")
 		m.set_shader_param("grass_tex", load("res://textures/grass_ground.png"))
 		m.set_shader_param("noise_tex", Mats.noise_tex())
+		torch_mat(m)
 		mi.material_override = m
 		content.add_child(mi)
 		# the earth under the grass, along the tear: only ever seen once it opens
@@ -403,6 +427,7 @@ func _grass_setup() -> void:
 	_gmat = ShaderMaterial.new()
 	_gmat.shader = load("res://scripts/grass_blade.shader")
 	_gmat.set_shader_param("fade", Vector2(_gradius - 10.0, _gradius))
+	torch_mat(_gmat)
 
 
 func _grass_update(delta: float) -> void:
@@ -549,9 +574,13 @@ func _build_wall() -> void:
 	var a = zc - DOOR_W * 0.5
 	var b = zc + DOOR_W * 0.5
 	var x = origin.x
-	Geo.solid(geo, Vector3(T, WALL_H, a - z0), Vector3(x, WALL_H * 0.5, (z0 + a) * 0.5), mat, null, mat != null)
-	Geo.solid(geo, Vector3(T, WALL_H, z1 - b), Vector3(x, WALL_H * 0.5, (b + z1) * 0.5), mat, null, mat != null)
-	Geo.solid(geo, Vector3(T, WALL_H - DOOR_H, DOOR_W), Vector3(x, (WALL_H + DOOR_H) * 0.5, zc), mat, null, mat != null)
+	var parts = [
+		Geo.solid(geo, Vector3(T, WALL_H, a - z0), Vector3(x, WALL_H * 0.5, (z0 + a) * 0.5), mat, null, mat != null),
+		Geo.solid(geo, Vector3(T, WALL_H, z1 - b), Vector3(x, WALL_H * 0.5, (b + z1) * 0.5), mat, null, mat != null),
+		Geo.solid(geo, Vector3(T, WALL_H - DOOR_H, DOOR_W), Vector3(x, (WALL_H + DOOR_H) * 0.5, zc), mat, null, mat != null)]
+	if dark:
+		for sb in parts:
+			Models.set_layers(sb, 1 | Geo.VIS_ACTOR)      # the torch finds it
 
 
 ## Invisible walls where the hills rise too steep to matter.
@@ -883,6 +912,9 @@ func _tear_begins() -> void:
 		Audio.play_at("khaby_watchout", _khead_pos(), world, 10.0, 1.0, 90.0)
 	if _fissure:
 		_fissure.visible = true
+	if _night_sun and sun == null:
+		sun = _night_sun
+		world._update_sun()
 	if sun:
 		var tw = create_tween()
 		tw.tween_property(sun, "light_color", Color(1.0, 0.25, 0.12), 1.4)

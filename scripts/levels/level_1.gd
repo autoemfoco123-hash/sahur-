@@ -5,21 +5,25 @@ extends "res://scripts/levels/level_0.gd"
 ## keep it in sight, walk up to it and take it. Then the exit opens, for everyone.
 
 const KeysAI := preload("res://scripts/enemies/keys.gd")
+const KeysModel := preload("res://scripts/keys_model.gd")
 
 var keys = []
 var master
 var key_holder = -1
 var _key_shots = {}       # enemy index -> photographed 75+
 var _stare = 0.0          # team seconds spent face to face with a key
+var _ktear = 0.0          # how torn the tape is here (this machine): a key is close
 
 
 func build() -> void:
 	env({
-		"ambient": Color(0.95, 0.72, 0.5), "ambient_energy": 0.5 if Mats.potato() else 0.36,
-		"fog_color": Color(0.11, 0.075, 0.05), "fog_begin": 4.0 if Mats.potato() else 5.0, "fog_end": 30.0 if Mats.potato() else 44.0, "fog_curve": 1.5,
+		"ambient": Color(0.95, 0.72, 0.5) if not dark else Color(0.6, 0.5, 0.42),
+		"ambient_energy": (0.5 if Mats.potato() else 0.36) if not dark else 0.025,
+		"fog_color": Color(0.11, 0.075, 0.05) if not dark else Color(0, 0, 0), "fog_begin": 4.0 if Mats.potato() else 5.0, "fog_end": 30.0 if Mats.potato() else 44.0, "fog_curve": 1.5,
 		"tint": Vector3(1.05, 0.98, 0.86), "contrast": 1.08, "saturation": 1.0,
 	})
 	boot_goggles = true
+	torch_gain = 0.5          # polished brass a few metres off: the torch's real light glares on it
 	greeter = "keys"
 	chalk = Color(0.8, 0.8, 0.76, 0.85)     # chalk; the wall light under it decides how bright it reads
 	open_ratio = 0.22
@@ -86,9 +90,11 @@ func build() -> void:
 			"panel": ["lamp_round", 0.6], "door": ["wood", 1.0], "knob": ["brass", 0.3]},
 		"tint": Vector3(1.0, 0.8, 0.58), "exposure": 0.95, "ambient": 0.035,
 	}))
-	for lp in lamp_pos:
-		lights.append(Geo.lamp_light(world, lp, bake, 1.25, Color(1.0, 0.8, 0.55)))
-	note(sp + Vector3(0.7, 0.0, -0.7), "hush · descent briefing · sector 1\n\nthe key rooms. a hotel floor that does not end.\nevery door is locked. every lock is the same.\n\nsubject 'keys' does not move while it is watched.\nnot an inch. look away and it is closer.\n\none of them is the master key. it glows. it runs.\nkeep your eyes on it, walk up, take it (e).\nthe exit opens for all of you.\n\nwatch each other's backs. literally.")
+	bake.set_dark(dark)
+	if not dark:
+		for lp in lamp_pos:
+			lights.append(Geo.lamp_light(world, lp, bake, 1.25, Color(1.0, 0.8, 0.55)))
+	note(sp + Vector3(0.7, 0.0, -0.7), "hush · descent briefing · sector 1\n\nthe key rooms. a hotel floor that does not end.\nevery door is locked. every lock is the same.\nthe lamps are dead here too.\n\nsubject 'keys' does not move while it is watched.\nnot an inch. look away and it is closer.\nin the dark, watching means your torch is on it.\n\none of them is the master key. it glows. it runs.\nkeep your eyes on it, walk up, take it (e).\nthe exit opens for all of you.\n\nwatch each other's backs. literally.")
 	var pts = scatter_points(6, sp, 14.0, 0.0)
 	if pts.size() > 0:
 		note(pts[0], "they jingle when they move.\nif you hear keys behind you,\ndo not turn around slowly.\n\n- operative 05")
@@ -117,7 +123,7 @@ func enter(boot: bool) -> void:
 	if player():
 		player().step_sound = "step_grass"
 		player().step_volume = -18.0
-		world.set_dust(350)
+		world.set_dust(350 if not dark else 260, dark)
 	if boot:
 		boot_goggles_now()
 
@@ -201,6 +207,40 @@ func _sz(t: Vector3, n: Vector3, w: float, h: float, d: float) -> Vector3:
 	var v = t.abs() * w + n.abs() * d
 	v.y = h
 	return v
+
+
+# ------------------------------------------------------------------ the tape
+## (level_0's _process runs too: it finds no tung here and does nothing.)
+func _process(delta: float) -> void:
+	_keys_fx(delta)
+
+
+## This machine: the tape tears when a key is near, and most of all when one is moving near you
+## (you are not looking at it: the picture tells you before your eyes do).
+func _keys_fx(delta: float) -> void:
+	if world.hud == null:
+		return
+	if not here():
+		if _ktear > 0.0:
+			_ktear = 0.0
+			KeysModel.set_tear(0.0)
+			if world.post:
+				world.post.set_shader_param("vhs", 0.0)
+		return
+	if world.dying:
+		return              # the jumpscare has the tape now
+	var want = 0.0
+	if world.player and not world.my_out:
+		var pp: Vector3 = world.player.global_transform.origin
+		for k in keys:
+			if not is_instance_valid(k) or k.master or k.taken or not k.visible or k.dormant > 0.0:
+				continue
+			var near = clamp(1.0 - (k.global_transform.origin.distance_to(pp) - 2.0) / 10.0, 0.0, 1.0)
+			want = max(want, near * (0.5 if k._moving else 0.2))
+	_ktear = move_toward(_ktear, want, delta * (3.0 if want > _ktear else 0.8))
+	KeysModel.set_tear(_ktear)
+	if world.post:
+		world.post.set_shader_param("vhs", _ktear * 0.9)
 
 
 # ------------------------------------------------------------------ rules

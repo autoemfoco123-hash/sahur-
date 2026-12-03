@@ -140,6 +140,18 @@ const ROOM_ENV = {
 	"fog_color": Color(0.05, 0.05, 0.06), "fog_begin": 12.0, "fog_end": 45.0, "fog_curve": 1.0,
 	"tint": Vector3(1.0, 1.0, 1.02), "contrast": 1.05, "saturation": 0.95,
 }
+const ROOM_ENV_DARK = {
+	"bg": Color(0, 0, 0), "ambient": Color(0.8, 0.88, 1.0), "ambient_energy": 0.025,
+	"fog_color": Color(0, 0, 0), "fog_begin": 10.0, "fog_end": 40.0, "fog_curve": 1.0,
+	"tint": Vector3(1.0, 1.0, 1.02), "contrast": 1.08, "saturation": 0.95,
+}
+# the night side: no sun, the cloud tops a dim brown far below, lightning now and then
+const JUPITER_ENV_DARK = {
+	"sky": "res://textures/sky_jupiter_night.png", "sky_contribution": 0.0,
+	"ambient": Color(1.0, 0.85, 0.7), "ambient_energy": 0.03,
+	"fog_color": Color(0.012, 0.008, 0.005), "fog_begin": 30.0, "fog_end": 300.0, "fog_curve": 1.4,
+	"tint": Vector3(1.03, 1.0, 0.95), "contrast": 1.1, "saturation": 1.05,
+}
 const JUPITER_ENV = {
 	"sky": "res://textures/sky_jupiter.png", "sky_contribution": 0.65,
 	"ambient": Color(1.0, 0.88, 0.76), "ambient_energy": 0.72,
@@ -171,6 +183,8 @@ var _blackout = 0.0
 var _bolt_t = 12.0
 var _relay_nodes = []
 var _gen_lamp: OmniLight
+var _cloud_m: ShaderMaterial
+var _bolting = false
 var _gen_fan: Spatial
 var _case: Spatial
 var _ping_t = 0.0
@@ -257,7 +271,9 @@ func build() -> void:
 	_resume = int(clamp(_resume, 0, 5))
 	if _resume == 1:
 		_resume = 0                # (the first job: just play the whole thing again)
-	env(ROOM_ENV)
+	torch_world = true             # (all of it is ordinary lit materials: the torch's real light)
+	torch_gain = 0.42              # (white walls a metre away: the real light is much harsher)
+	env(ROOM_ENV if not dark else ROOM_ENV_DARK)
 	make_nav(DECK_AT - Vector2(DECK, DECK) * 0.5, DECK_AT + Vector2(DECK, DECK) * 0.5, 1.0)
 	_build_room()
 	_build_deck()
@@ -331,6 +347,10 @@ func _build_room() -> void:
 		return
 	# light: two cold panels in the ceiling
 	for dz in [-2.5, 2.5]:
+		if dark:
+			# dead: grey panels, a crack in one of them
+			Models.part(geo, Models.box(Vector3(1.2, 0.04, 0.6)), Mats.std(Color(0.5, 0.52, 0.55), 0.4), Vector3(origin.x + 7.0, ROOM_H - 0.02, _room_z + dz))
+			continue
 		var l = Geo.omni(geo, Vector3(origin.x + 7.0, ROOM_H - 0.3, _room_z + dz), Color(0.92, 0.96, 1.0), 1.4, 9.0)
 		Models.part(geo, Models.box(Vector3(1.2, 0.04, 0.6)), Mats.glow(Color(1, 1, 1), 3.0), Vector3(origin.x + 7.0, ROOM_H - 0.02, _room_z + dz))
 	# the plate: a steel disc, a ring of light
@@ -425,7 +445,7 @@ func _rail_lamp_mat() -> Material:
 
 func _deck_visuals(metal: Material, rail_m: Material) -> void:
 	var white = Mats.std(Color(0.88, 0.87, 0.84), 0.55, 0.2)
-	var dark = Mats.std(Color(0.12, 0.11, 0.1), 0.7, 0.3)
+	var dark_m = Mats.std(Color(0.12, 0.11, 0.1), 0.7, 0.3)
 	var burnt = Mats.std(Color(0.16, 0.13, 0.11), 0.9)
 	var orange = Mats.std(Color(0.95, 0.42, 0.08), 0.5)
 	# the dome
@@ -436,7 +456,7 @@ func _deck_visuals(metal: Material, rail_m: Material) -> void:
 	dm.radial_segments = 32
 	dm.rings = 12
 	Models.part(geo, dm, white, _deck(HAB))
-	Models.part(geo, Models.box(Vector3(1.4, 2.1, 0.4)), dark, _deck(HAB + Vector2(2.6, 3.6), 1.05), Vector3(0, -35, 0))
+	Models.part(geo, Models.box(Vector3(1.4, 2.1, 0.4)), dark_m, _deck(HAB + Vector2(2.6, 3.6), 1.05), Vector3(0, -35, 0))
 	Geo.label3d(geo, "hab 1 · 2011", _deck(HAB + Vector2(0, 4.5), 2.0), 60, Color(0.2, 0.2, 0.2), 0.0)
 	# the antenna: four legs, braces, a dish, a red light
 	var a = _deck(ANTENNA)
@@ -458,7 +478,7 @@ func _deck_visuals(metal: Material, rail_m: Material) -> void:
 	for i in 3:
 		var ang = -0.9 + i * 0.9
 		var rp = a + Vector3(sin(ang) * 2.6, 0, cos(ang) * 2.6) * -1.0 + Vector3(0, 0.6, 0)
-		var box = Models.part(geo, Models.box(Vector3(0.6, 1.2, 0.4)), dark, rp)
+		var box = Models.part(geo, Models.box(Vector3(0.6, 1.2, 0.4)), dark_m, rp)
 		var lm = Mats.glow(Color(1.0, 0.15, 0.1), 3.0)
 		lm.flags_unshaded = true
 		var led = Models.part(geo, Models.box(Vector3(0.14, 0.14, 0.42)), lm, rp + Vector3(0, 0.35, 0))
@@ -472,7 +492,7 @@ func _deck_visuals(metal: Material, rail_m: Material) -> void:
 	geo.add_child(_gen_fan)
 	_gen_fan.global_transform.origin = g + Vector3(0, 1.2, -1.02)
 	for k in 4:
-		Models.part(_gen_fan, Models.box(Vector3(0.12, 1.4, 0.04)), dark, Vector3.ZERO, Vector3(0, 0, k * 45))
+		Models.part(_gen_fan, Models.box(Vector3(0.12, 1.4, 0.04)), dark_m, Vector3.ZERO, Vector3(0, 0, k * 45))
 	Models.part(geo, Models.box(Vector3(0.12, 0.9, 0.12)), orange, g + Vector3(1.9, 0.9, 0), Vector3(0, 0, 25))
 	Geo.label3d(geo, "breaker", g + Vector3(1.9, 1.6, 0), 40, Color(0.95, 0.5, 0.1)).billboard = SpatialMaterial.BILLBOARD_ENABLED
 	_gen_lamp = Geo.omni(geo, g + Vector3(0, 2.6, 0), Color(1.0, 0.85, 0.5), 0.0, 9.0)
@@ -495,8 +515,8 @@ func _deck_visuals(metal: Material, rail_m: Material) -> void:
 	# the lander's emergency kit: an orange locker on legs, its door on a hinge
 	var lk = _deck(LOCKER)
 	Models.part(geo, Models.box(Vector3(0.9, 1.3, 0.5)), orange, lk + Vector3(0, 0.95, 0))
-	Models.part(geo, Models.box(Vector3(0.06, 0.3, 0.06)), dark, lk + Vector3(-0.38, 0.15, 0.2))
-	Models.part(geo, Models.box(Vector3(0.06, 0.3, 0.06)), dark, lk + Vector3(0.38, 0.15, 0.2))
+	Models.part(geo, Models.box(Vector3(0.06, 0.3, 0.06)), dark_m, lk + Vector3(-0.38, 0.15, 0.2))
+	Models.part(geo, Models.box(Vector3(0.06, 0.3, 0.06)), dark_m, lk + Vector3(0.38, 0.15, 0.2))
 	_locker_door = Models.pivot(geo, "locker_door", lk + Vector3(-0.45, 0.95, -0.26))
 	Models.part(_locker_door, Models.box(Vector3(0.88, 1.26, 0.04)), Mats.std(Color(0.85, 0.36, 0.06), 0.5), Vector3(0.45, 0, 0))
 	Geo.label3d(_locker_door, "emergency · 2011", Vector3(0.45, 0.3, -0.03), 30, Color(0.1, 0.1, 0.1), PI)
@@ -529,6 +549,10 @@ func _deck_visuals(metal: Material, rail_m: Material) -> void:
 	bulb.flags_unshaded = true
 	for p in [Vector2(-25, -25), Vector2(20, -20), Vector2(-20, 20), Vector2(20, 20), Vector2(0, 0), Vector2(-4, -24)]:
 		Models.part(geo, Models.cyl(0.08, 0.1, 3.2, 8, 1), rail_m, _deck(p, 1.6))
+		if dark:
+			# blown: a black bulb on a post
+			Models.part(geo, Models.sphere(0.16, -1.0, 12, 6), Mats.std(Color(0.06, 0.05, 0.04), 0.3), _deck(p, 3.28))
+			continue
 		var lamp = Geo.omni(geo, _deck(p, 3.4), Color(1.0, 0.82, 0.55), 1.2, 13.0)
 		lamp.add_to_group("lamp")          # (weak PCs keep only the nearest few on)
 		_lamps.append(lamp)
@@ -555,17 +579,20 @@ func _deck_visuals(metal: Material, rail_m: Material) -> void:
 	sh.code = """shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform sampler2D clouds : hint_albedo;
+uniform float dim = 1.0;
 varying vec3 wp;
 void vertex() { wp = (WORLD_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 uv = wp.xz / 420.0 + vec2(TIME * 0.004, TIME * 0.0012);
 	vec3 a = texture(clouds, uv).rgb;
 	vec3 b = texture(clouds, uv * 2.7 + vec2(0.3, TIME * 0.003)).rgb;
-	ALBEDO = mix(a, b, 0.35) * 0.95;
+	ALBEDO = mix(a, b, 0.35) * 0.95 * dim;
 }
 """
 	cm.shader = sh
 	cm.set_shader_param("clouds", load("res://textures/clouds_jupiter.png"))
+	cm.set_shader_param("dim", 1.0 if not dark else 0.045)
+	_cloud_m = cm
 	var pm = PlaneMesh.new()
 	pm.size = Vector2(4000, 4000)
 	var cloud = MeshInstance.new()
@@ -651,16 +678,16 @@ func _place_look() -> void:
 	_where = w
 	_amb_boss = false
 	if w == "jupiter":
-		world.override_env(JUPITER_ENV, 0.5)
+		world.override_env(JUPITER_ENV if not dark else JUPITER_ENV_DARK, 0.5)
 		ambient("amb_jupiter", -3.0, "", -30.0)
 		Audio.set_reverb(0.3, 0.08)
 		player().step_sound = "step_concrete"
 		world.set_dust(0)
 		if _jsun:
-			_jsun.visible = true
-			_jfill.visible = true
+			_jsun.visible = not dark
+			_jfill.visible = not dark
 	else:
-		world.override_env(ROOM_ENV, 0.3)
+		world.override_env(ROOM_ENV if not dark else ROOM_ENV_DARK, 0.3)
 		ambient("amb_cold", -12.0, "", -30.0)
 		Audio.set_reverb(0.35, 0.18)
 		player().step_sound = "step_concrete"
@@ -1121,19 +1148,24 @@ func _process(delta: float) -> void:
 	# the dark when someone is taken, lightning now and then
 	if _blackout > 0.0:
 		_blackout -= delta
-	var dark = _blackout > 0.0
+	var out = _blackout > 0.0
 	if _jsun:
-		_jsun.visible = not dark
-		_jfill.visible = not dark
+		_jsun.visible = (not out and not dark) or _bolting
+		_jfill.visible = not out and not dark
 	for l in _lamps:
-		Geo.lamp_set_on(l, not dark and randf() > 0.004)
+		Geo.lamp_set_on(l, not out and randf() > 0.004)
 	_bolt_t -= delta
 	if _bolt_t <= 0.0:
-		_bolt_t = rand_range(14.0, 30.0)
+		_bolt_t = rand_range(14.0, 30.0) if not dark else rand_range(8.0, 20.0)
 		world.flash(0.25)
 		if _jsun:
 			_jsun.light_energy = 2.4
-			get_tree().create_timer(0.12).connect("timeout", self, "_unbolt")
+			if dark and _where == "jupiter":
+				# the only time you see the whole deck: a blink of lightning, then black again
+				_bolting = true
+				if _cloud_m:
+					_cloud_m.set_shader_param("dim", 0.7)
+			get_tree().create_timer(0.12 if not dark else 0.16).connect("timeout", self, "_unbolt")
 		get_tree().create_timer(rand_range(0.6, 1.6)).connect("timeout", Audio, "play", ["jupiter_thunder", -4.0, rand_range(0.85, 1.05)])
 	# the generator, while joe's job is on
 	if _gen_fan and is_instance_valid(_gen_fan):
@@ -1156,6 +1188,9 @@ func _process(delta: float) -> void:
 func _unbolt() -> void:
 	if _jsun:
 		_jsun.light_energy = 1.2
+	_bolting = false
+	if _cloud_m and dark:
+		_cloud_m.set_shader_param("dim", 0.045)
 
 
 func _teleport() -> void:

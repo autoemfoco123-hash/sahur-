@@ -44,10 +44,45 @@ var epilogue = false        # the last sector: the run ends with the final cutsc
 var chalk = Color(0.9, 1.0, 0.9)   # colour of the hush marks on walls and floors
 var wall_blockers = []      # spots on walls taken by something (hotel doors): no writing there
 var missions = []           # [{id, text, goal, progress, done, fmt}] (team missions; the door opens when all are done)
+# Every light down here died long ago: only the goggles' torches see anything (world.gd feeds them
+# to set_torch every frame). The "lit" command-line argument turns the lights back on (tests).
+var dark = not ("lit" in OS.get_cmdline_args())
+var torch_world = false     # built from ordinary lit materials: the torch's real light lights it
+var torch_gain = 1.0        # how hard that real light hits (brainrots, operatives, torch_world)
+var torch_mats = []         # shader materials (besides a baked office's) that draw the torch circles
+var _torch = [Plane(0, 0, 0, 0), Plane(0, 0, 1, 1), Plane(0, 0, 0, 0), Plane(0, 0, 1, 1)]
 
 
 func build() -> void:
 	pass
+
+
+## Torch i (0: yours, 1: the nearest teammate's): from the eye along dir, strength 0..1.
+## Shaders take it as torch<i> (eye xyz, strength) and torch<i>d (dir xyz, cos of the half angle).
+func set_torch(i: int, eye: Vector3, dir: Vector3, strength: float, half_deg := 22.0) -> void:
+	var b = get("bake")
+	if b:
+		b.set_torch(i, eye, dir, strength, half_deg)
+	var a = Plane(eye.x, eye.y, eye.z, strength)
+	var d = Plane(dir.x, dir.y, dir.z, cos(deg2rad(half_deg)))
+	if a == _torch[i * 2] and d == _torch[i * 2 + 1]:
+		return
+	_torch[i * 2] = a
+	_torch[i * 2 + 1] = d
+	for m in torch_mats:
+		m.set_shader_param("torch%d" % i, a)
+		m.set_shader_param("torch%dd" % i, d)
+
+
+## A material that draws the torches (and goes dark with the sector): registered, set up now.
+func torch_mat(m: ShaderMaterial) -> ShaderMaterial:
+	if not m in torch_mats:
+		torch_mats.append(m)
+	m.set_shader_param("dark", 1.0 if dark else 0.0)
+	for i in 2:
+		m.set_shader_param("torch%d" % i, _torch[i * 2])
+		m.set_shader_param("torch%dd" % i, _torch[i * 2 + 1])
+	return m
 
 
 ## The local operative's view just moved into this sector (arrival, spawn, spectating, revive).
@@ -145,6 +180,10 @@ func authority() -> bool:
 func enemy(script: Script, id: String, pos: Vector3, hostile := true):
 	var e = script.new()
 	e.setup(world, id, pos, hostile)
+	if dark and e.top_light:
+		# no light over its head down here: it is wherever your torch is not
+		e.top_light.visible = false
+		e.light_energy = 0.0
 	return e
 
 

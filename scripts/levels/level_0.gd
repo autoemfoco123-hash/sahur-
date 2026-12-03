@@ -32,7 +32,6 @@ var _tape_nodes = {}
 var _tape_taken = {}
 var _tape_t = 0.0
 var streak = 0            # calls answered in a row
-var dark = true           # the lamps here died long ago: only the goggles' torch sees anything
 var rush_pid = -1         # who he is running at (every machine, from the "rush" event)
 var rush_behind = false
 var _tear = 0.0           # how torn the tape is here (this machine)
@@ -42,8 +41,6 @@ var pillar_ratio = 0.45   # free-standing pillars at empty corners
 
 
 func build() -> void:
-	if "lit" in OS.get_cmdline_args():
-		dark = false
 	env({
 		"ambient": Color(0.92, 0.88, 0.62) if not dark else Color(0.5, 0.6, 0.55),
 		"ambient_energy": (0.62 if Mats.potato() else 0.42) if not dark else 0.025,
@@ -143,7 +140,7 @@ func enter(boot: bool) -> void:
 	if player():
 		player().step_sound = "step_grass"
 		player().step_volume = -16.0
-		world.set_dust(500 if not dark else 0)     # (motes would shine like stars in the dark)
+		world.set_dust(500 if not dark else 320, dark)     # in the dark: only where the torch catches them
 	if boot:
 		boot_goggles_now()
 

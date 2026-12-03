@@ -5,7 +5,7 @@ class_name Brainrots
 ## Dedicated server: no body to draw, just the facts the AI needs.
 static func build_headless(id: String) -> Spatial:
 	var m = Spatial.new()
-	m.set_meta("height", {"tung": 1.95, "keys": 1.86, "khaby": 2.86, "67": 2.46, "ultra": 22.0, "crew": 1.85}.get(id, 1.8))
+	m.set_meta("height", {"tung": 1.95, "keys": 2.32, "khaby": 2.86, "67": 2.46, "ultra": 22.0, "crew": 1.85}.get(id, 1.8))
 	m.set_meta("display", "tung tung tung sahur" if id == "tung" else id)
 	return m
 

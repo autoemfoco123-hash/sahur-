@@ -224,7 +224,8 @@ static func exit_door(parent: Spatial, pos: Vector3, rot_y: float, target: Objec
 
 
 ## Dust hanging in the air around the player (CPU particles: fine on GLES2).
-static func dust(parent: Spatial, amount := 500) -> CPUParticles:
+## lit: the sector is dark, the motes only show where a torch catches them (shaded, actor layer).
+static func dust(parent: Spatial, amount := 500, lit := false) -> CPUParticles:
 	var p = CPUParticles.new()
 	p.amount = amount
 	p.lifetime = 9.0
@@ -243,10 +244,13 @@ static func dust(parent: Spatial, amount := 500) -> CPUParticles:
 	var m = SpatialMaterial.new()
 	m.params_billboard_mode = SpatialMaterial.BILLBOARD_PARTICLES
 	m.flags_transparent = true
-	m.flags_unshaded = true
-	m.albedo_color = Color(1, 0.95, 0.85, 0.5)
+	m.flags_unshaded = not lit
+	m.albedo_color = Color(1, 0.95, 0.85, 0.5) if not lit else Color(1, 0.97, 0.9, 0.8)
 	q.material = m
 	p.mesh = q
+	if lit:
+		q.size = Vector2(0.016, 0.016)
+		p.layers = VIS_ACTOR
 	p.add_to_group("dust")
 	parent.add_child(p)
 	return p

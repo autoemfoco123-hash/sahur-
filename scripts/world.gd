@@ -59,6 +59,8 @@ var _torch_light: SpotLight   # dark sectors: the goggles' torch on brainrots an
 var _torch_sway = preload("res://scripts/torch_sway.gd").new()   # the beam has weight
 var _mate_dir = Vector3.ZERO  # the teammate's beam, a little behind their head
 var _scare_tung = false   # his jumpscare: a tape tearing apart, the face in stops
+var _scare_keys = false   # the keys': the same tape, the dummy's jaw clacking on you
+var _scare_jaw: Spatial
 var _scare_step = 0.0
 var _scare_m: Spatial
 var _scare_mouth: MeshInstance
@@ -317,7 +319,7 @@ func my_points() -> int:
 
 
 ## Dust around the player, the amount the sector wants.
-func set_dust(amount: int) -> void:
+func set_dust(amount: int, lit := false) -> void:
 	if player == null:
 		return
 	for d in get_tree().get_nodes_in_group("dust"):
@@ -326,7 +328,7 @@ func set_dust(amount: int) -> void:
 			d.queue_free()
 	if amount <= 0:
 		return            # outdoors: clean air
-	var p = Geo.dust(player, amount)
+	var p = Geo.dust(player, amount, lit)
 	var q = int(clamp(int(Game.settings.gfx), 0, 2))
 	p.emitting = q >= 1
 	p.visible = q >= 1
@@ -447,7 +449,7 @@ func _feed_actor() -> void:
 ## teammate's where they look). The office takes it in its shader; a real light on the camera
 ## catches brainrots and operatives.
 func _feed_torch() -> void:
-	var on = bake != null and bake.dark and player != null
+	var on = level != null and level.dark and player != null
 	var cam = get_viewport().get_camera()
 	if on and _torch_light == null:
 		_torch_light = SpotLight.new()
@@ -456,13 +458,15 @@ func _feed_torch() -> void:
 		_torch_light.spot_angle = 25.0
 		_torch_light.spot_attenuation = 1.2
 		_torch_light.spot_angle_attenuation = 1.6
-		_torch_light.light_cull_mask = Geo.VIS_ACTOR
 		_torch_light.shadow_enabled = false
 		player.cam.add_child(_torch_light)
 	var k = _nv if not my_out else 1.0
 	if _torch_light:
 		_torch_light.visible = on and k > 0.2 and not my_out
-		_torch_light.light_energy = 2.0 * k
+		_torch_light.light_energy = 2.0 * k * (level.torch_gain if level else 1.0)
+		# the sector's own geometry takes the torch in its shaders; a sector built from ordinary
+		# lit materials (torch_world) is lit by the real light too
+		_torch_light.light_cull_mask = Geo.VIS_ACTOR | (1 if level and level.torch_world else 0)
 	if post:
 		post.set_shader_param("nv_gain", 3.2 if on else 22.0)
 	if not on or cam == null:
@@ -473,7 +477,11 @@ func _feed_torch() -> void:
 	_torch_sway.step(dt, xf.basis, player if not my_out and not dying else null, danger)
 	if _torch_light:
 		_torch_light.transform = _torch_sway.local_transform()
-	bake.set_torch(0, xf.xform(_torch_sway.EMIT), xf.basis.xform(_torch_sway.dir_local()).normalized(), k)
+	var lit = _dark_levels()
+	var eye = xf.xform(_torch_sway.EMIT)
+	var aim = xf.basis.xform(_torch_sway.dir_local()).normalized()
+	for lv in lit:
+		lv.set_torch(0, eye, aim, k)
 	var best = null
 	var bd = 35.0
 	var me = Net.my_id()
@@ -489,10 +497,21 @@ func _feed_torch() -> void:
 		if _mate_dir == Vector3.ZERO or _mate_dir.dot(best.fwd) < 0.5:
 			_mate_dir = best.fwd
 		_mate_dir = _mate_dir.linear_interpolate(best.fwd, clamp(dt * 9.0, 0.0, 1.0)).normalized()
-		bake.set_torch(1, best.eye, _mate_dir, 0.6)
+		for lv in lit:
+			lv.set_torch(1, best.eye, _mate_dir, 0.6)
 	else:
 		_mate_dir = Vector3.ZERO
-		bake.set_torch(1, Vector3.ZERO, Vector3.FORWARD, 0.0)
+		for lv in lit:
+			lv.set_torch(1, Vector3.ZERO, Vector3.FORWARD, 0.0)
+
+
+## The dark sectors the torch can reach from here: this one and the ones through its doors.
+func _dark_levels() -> Array:
+	var out = []
+	for j in range(view_sector - 1, view_sector + 2):
+		if j >= 0 and j < levels.size() and levels[j].dark:
+			out.append(levels[j])
+	return out
 
 
 func _by_dist(a, b) -> bool:
@@ -1303,6 +1322,8 @@ func kill(_id: String, msg: String) -> void:
 	var m: Spatial
 	_scare_sound = {"keys": "scare_keys", "67": "scare_67", "ultra": "scare_67", "keyscient": "keyscient_scream"}.get(_id, "scare_tung")
 	_scare_tung = not (_id in ["keys", "67", "ultra", "keyscient"])
+	_scare_keys = _id == "keys"
+	_scare_jaw = null
 	_scare_hands = []
 	if _id == "67" or _id == "ultra":
 		var SM = load("res://scripts/sixseven_model.gd")
@@ -1326,16 +1347,21 @@ func kill(_id: String, msg: String) -> void:
 		_scare_mouth = null
 		post.set_shader_param("vhs", 1.0)
 	elif _id == "keys":
-		m = load("res://scripts/keys_model.gd").build()
+		# the face fills the view, the jaw drops and clacks; the pinprick eyes blown wide
+		var KM = load("res://scripts/keys_model.gd")
+		m = KM.build()
 		_rig.add_child(m)
 		m.rotation.y = PI
-		# the face from the photo fills the view
-		var KM = load("res://scripts/keys_model.gd")
-		var fp = KM._uv_pos((KM.MOUTH + KM.EYES) * 0.5)
-		_scare_base = Vector3(0, -0.02, -0.55) - Vector3(-fp.x, KM.BOW_Y, -fp.z)
-		# the face exactly as in the photo: no mouth, no colour fringing
+		var fp = KM.face_point(0.0, 0.22) + Vector3(0, KM.NECK_Y, 0)
+		_scare_base = Vector3(0, -0.02, -0.6) - Vector3(-fp.x, fp.y, -fp.z)
 		_scare_mouth = null
-		post.set_shader_param("ca_amount", 0.0)
+		_scare_jaw = m.find_node("jaw", true, false)
+		for n in ["eyeL", "eyeR"]:
+			var eye = m.find_node(n, true, false)
+			if eye:
+				eye.scale = Vector3.ONE * 1.8
+		KM.set_tear(1.0)
+		post.set_shader_param("vhs", 1.0)
 	else:
 		m = TungModel.build()
 		_rig.add_child(m)
@@ -1377,7 +1403,7 @@ func kill(_id: String, msg: String) -> void:
 	_scare_hit()
 	var tw = create_tween()
 	_death_tw = tw
-	tw.tween_interval(2.6 if _scare_tung else 1.95)
+	tw.tween_interval(2.6 if _scare_tung else (2.3 if _scare_keys else 1.95))
 	tw.tween_callback(self, "_scare_cut")
 	tw.tween_interval(0.8)
 	tw.tween_callback(self, "_death_screen", [msg])
@@ -1417,7 +1443,7 @@ func _scare_hit() -> void:
 	if is_instance_valid(_scare_m):
 		_scare_m.visible = true
 	# his: pushed into the limiter, so it is louder still than the file
-	Audio.scare(_scare_sound, 5.0 if _scare_tung else 0.0)
+	Audio.scare(_scare_sound, 5.0 if _scare_tung or _scare_keys else 0.0)
 	flash(1.0)
 	player.add_trauma(1.0)
 	if OS.has_feature("mobile"):
@@ -1435,6 +1461,9 @@ func _scare_cut() -> void:
 	if _scare_tung:
 		TungModel.set_tear(0.0)
 		post.set_shader_param("vhs", 0.0)
+	if _scare_keys:
+		load("res://scripts/keys_model.gd").set_tear(0.0)
+		post.set_shader_param("vhs", 0.0)
 	if is_instance_valid(_rig):
 		_rig.queue_free()
 
@@ -1448,10 +1477,11 @@ func _scare_frame(delta: float) -> void:
 	k = 1.0 - (1.0 - k) * (1.0 - k)
 	# his face comes in stops, like the tape: it holds, then jerks somewhere else
 	_scare_step -= delta
-	var held = _scare_tung and _scare_t > 0.12 and _scare_step > 0.0
+	var tape = _scare_tung or _scare_keys
+	var held = tape and _scare_t > 0.12 and _scare_step > 0.0
 	if not held:
 		_scare_step = rand_range(0.05, 0.11)
-		var sh = 2.0 if _scare_tung else 1.0
+		var sh = 2.0 if tape else 1.0
 		var p = _scare_base - Vector3(0, 0, 0.45) * (1.0 - k) + Vector3(0, 0, 0.04) * k
 		p += Vector3(rand_range(-1, 1) * 0.024, rand_range(-1, 1) * 0.024, rand_range(-1, 1) * 0.014) * sh
 		_scare_m.translation = p
@@ -1470,12 +1500,20 @@ func _scare_frame(delta: float) -> void:
 			h.rotation = Vector3(0, 0, side * (0.5 * kh + sin(_scare_t * 47.0 + i) * 0.06))
 	if not _scare_hands.empty():
 		post.set_shader_param("invert", 1.0 if fmod(_scare_t, 0.5) < 0.07 else 0.0)
-	if _scare_tung:
+	if tape:
 		# the tape: torn, rolling, a negative frame now and then (well under 3 a second)
 		post.set_shader_param("invert", 1.0 if fmod(_scare_t + 0.2, 0.7) < 0.05 else 0.0)
 		post.set_shader_param("vhs", 1.0)
-		TungModel.set_tear(0.7 + 0.3 * randf())
-	player.add_trauma(delta * (10.0 if _scare_tung else 6.0))
+		if _scare_tung:
+			TungModel.set_tear(0.7 + 0.3 * randf())
+		else:
+			load("res://scripts/keys_model.gd").set_tear(0.6 + 0.4 * randf())
+	if is_instance_valid(_scare_jaw):
+		# the dummy's jaw: it drops, then clacks on you, faster and faster
+		var ph = _scare_t * (18.0 + _scare_t * 26.0)
+		var jo = clamp(_scare_t / 0.1, 0.0, 1.0) * (0.45 + 0.55 * abs(sin(ph)))
+		_scare_jaw.translation = Vector3(0, -jo * 0.17, -jo * 0.012)
+	player.add_trauma(delta * (10.0 if tape else 6.0))
 	post.set_shader_param("madness", 1.0)
 	post.set_shader_param("danger", 1.0)
 	# a few hard flashes (~3 per second, under the photosensitive danger band), not a flicker
