@@ -9,11 +9,14 @@ extends Node
 ##   player: a local UDP port stands in for the host; its ENet client connects there, and the
 ##           room ferries the datagrams to and from the host
 ## Two ways across:
-##   direct  straight from one machine to the other over UDP. Each side asks public STUN servers
-##           what its address looks like from the internet, the two swap addresses (theirs on the
-##           LAN too) through the relay, and both fire small probes at each other until the NATs
-##           let them through ("hole punching"). Works for most home routers; nothing in between,
-##           so the lag is the plain ping between the two machines.
+##   direct  straight from one machine to the other over UDP. Each side gathers the addresses it
+##           can be reached on: its LAN ones, its IPv6 ones (no NAT there: phones on 4G/5G
+##           usually have one), a port its router opened for it (UPnP), and what public STUN
+##           servers see. The two swap them through the relay and both fire small probes at
+##           each other until the NATs let them through ("hole punching"). One side with UPnP
+##           or both with IPv6 is enough, whatever NAT the other is behind; nothing in between,
+##           so the lag is the plain ping between the two machines. The host listens on udp
+##           WAN_PORT when it can: forwarded by hand on a router without UPnP, it is a way in too.
 ##   relay   a public MQTT broker over a secure WebSocket (mqtt.gd), which crosses every router and
 ##           firewall that lets the web through. Always there: the way in, and the fallback
 ##           whenever the direct path is not (yet) working or goes quiet.
@@ -24,7 +27,7 @@ extends Node
 ## before anyone connects.
 ## Relays: the public brokers below, in order; or your own (a file user://relay.txt with one
 ## wss:// url, or the command line --relay=wss://...). --nodirect turns the direct path off;
-## --stun=host:port asks that STUN server instead of the public ones.
+## --stun=host:port asks that STUN server instead of the public ones; --noupnp leaves the router.
 
 signal room_open(code)        # host: the room is open, this is its code
 signal ready_local(port)      # player: connect ENet to 127.0.0.1:port
@@ -43,6 +46,8 @@ const IDLE = 150.0           # host: a player silent this long is gone
 const DIRECT_STALE = 2500    # ms without a packet on the direct path: back to the relay
 const MAGIC = "s67"
 const RETRY_MAX = 8.0
+const WAN_PORT = 7779        # the host's direct port (udp), when free
+const UPNP_LEASE = 7200      # s; renewed while the room is open
 
 var mode = ""          # "" · "host" · "player"
 var code = ""
@@ -80,6 +85,14 @@ var _dsent = 0
 var _probe_t = 0.0
 var _cand_t = 0.0
 var _cand_dirty = false
+var _have_v6 = false   # this machine has a public IPv6 address (else IPv6 candidates are no use)
+var _upnp_thread: Thread = null
+var _upnp_gen = 0      # which opening of the socket a finished upnp job belongs to
+var _upnp_port = 0     # mapped on the router right now
+var _upnp_t = 0.0      # until the mapping is renewed
+var _upnp_said = ""    # the router's answer, for the log
+var _upnp_obj = null   # the router found by the last search (to give the port back quickly)
+var _old_threads = []  # finished or finishing jobs, joined in _process
 
 
 func brokers() -> Array:
@@ -120,6 +133,11 @@ func close() -> void:
 	if _wan:
 		_wan.close()
 	_wan = null
+	_upnp_gen += 1
+	if _upnp_port > 0:
+		_upnp_run("_upnp_unmap", [_upnp_port, _upnp_obj])
+	_upnp_port = 0
+	_upnp_t = 0.0
 	_enet_port = -1
 	_out = []
 	mode = ""
@@ -311,17 +329,30 @@ func _wan_open() -> void:
 		return
 	randomize()
 	var w = PacketPeerUDP.new()
-	var base = 47000 + randi() % 2000
-	for k in 40:
-		if w.listen(base + k * 7, "*") == OK:
-			_wan = w
-			_wan_port = base + k * 7
-			break
+	if mode == "host" and w.listen(WAN_PORT, "*") == OK:
+		_wan = w
+		_wan_port = WAN_PORT
+	else:
+		var base = 47000 + randi() % 2000
+		for k in 40:
+			if w.listen(base + k * 7, "*") == OK:
+				_wan = w
+				_wan_port = base + k * 7
+				break
 	if _wan == null:
 		return
+	_have_v6 = false
+	var v6 = 0
 	for a in IP.get_local_addresses():
-		if a.find(":") < 0 and a != "0.0.0.0" and _cands.size() < 8:
-			_cands.append("%s:%d" % [a, _wan_port])
+		if a.find(":") < 0:
+			if a != "0.0.0.0" and _cands.size() < 8:
+				_cands.append("%s:%d" % [a, _wan_port])
+		elif _global_v6(a):
+			_have_v6 = true
+			if v6 < 3:
+				v6 += 1
+				_cands.push_front("%s:%d" % [a, _wan_port])
+	_upnp_map()
 	var servers = STUN
 	for a in OS.get_cmdline_args():
 		if a.begins_with("--stun="):          # tests: one STUN server of your own (host:port)
@@ -385,7 +416,7 @@ func _probe(kind: int, cid: String, token: String) -> PoolByteArray:
 
 func _send_wan(addr: String, b: PoolByteArray) -> void:
 	var i = addr.find_last(":")
-	if i <= 0 or _wan == null:
+	if i <= 0 or _wan == null or (not _have_v6 and addr.find(":") < i):
 		return
 	_wan.set_dest_address(addr.substr(0, i), int(addr.substr(i + 1)))
 	_wan.put_packet(b)
@@ -403,6 +434,10 @@ func _wan_step(delta: float) -> void:
 	if _wan == null:
 		return
 	var now = OS.get_ticks_msec()
+	if _upnp_port > 0:
+		_upnp_t -= delta
+		if _upnp_t <= 0.0:
+			_upnp_map()
 	# what STUN says we look like from outside
 	for q in _stun_q.duplicate():
 		var st = IP.get_resolve_item_status(q[0])
@@ -562,8 +597,113 @@ func _on_stun(b: PoolByteArray) -> void:
 				_cands.push_front(c)
 				_cand_dirty = true
 				print("[sahur-net] seen from outside as %s" % c)
+			var same = "%d.%d.%d.%d:%d" % [ip[0], ip[1], ip[2], ip[3], _wan_port]
+			if port != _wan_port and not same in _cands:
+				_cands.append(same)
 			return
 		i = v + ((ln + 3) / 4) * 4
+
+
+## A public IPv6 address (2000::/3): reachable from the internet, no NAT in the way.
+static func _global_v6(a: String) -> bool:
+	a = a.to_lower()
+	return a.find("%") < 0 and (a.begins_with("2") or a.begins_with("3")) and a.find(":") in [1, 2, 3, 4]
+
+
+## An address the internet can reach (not a LAN, not a carrier's shared NAT range).
+static func _public_v4(a: String) -> bool:
+	var p = a.split(".")
+	if p.size() != 4 or not a.is_valid_ip_address():
+		return false
+	var x = int(p[0])
+	var y = int(p[1])
+	return not (x == 10 or x == 127 or x == 0 or x >= 224 or (x == 172 and y >= 16 and y < 32) or (x == 192 and y == 168)
+			or (x == 100 and y >= 64 and y < 128) or (x == 169 and y == 254))
+
+
+# ------------------------------------------------------------------ upnp: the router opens a port
+## Ask the router (UPnP) to send udp _wan_port to this machine: then the other side gets in
+## whatever NAT it is behind. Slow (it searches the LAN), so on a thread of its own.
+func _upnp_map() -> void:
+	_upnp_t = UPNP_LEASE * 0.75
+	if _wan == null or no_direct or "--noupnp" in OS.get_cmdline_args() or not ClassDB.class_exists("UPNP"):
+		return
+	_upnp_run("_upnp_job", [_wan_port, _upnp_gen])
+
+
+func _upnp_run(fn: String, args: Array) -> void:
+	if _upnp_thread != null and fn == "_upnp_job":
+		return                      # one search at a time
+	var t = Thread.new()
+	if t.start(self, fn, args) != OK:
+		return
+	if fn == "_upnp_job":
+		_upnp_thread = t
+	_old_threads.append(t)
+
+
+func _upnp_job(args: Array) -> Dictionary:
+	var out = {"port": args[0], "gen": args[1], "ip": "", "err": ""}
+	var u = UPNP.new()
+	var r = u.discover(1500, 2, "InternetGatewayDevice")
+	var gw = u.get_gateway() if r == UPNP.UPNP_RESULT_SUCCESS else null
+	if gw == null or not gw.is_valid_gateway():
+		out.err = "no upnp router (%d)" % r
+	else:
+		var m = u.add_port_mapping(out.port, out.port, "sahur", "UDP", UPNP_LEASE)
+		if m != UPNP.UPNP_RESULT_SUCCESS:
+			m = u.add_port_mapping(out.port, out.port, "sahur", "UDP", 0)      # permanent leases only
+		if m != UPNP.UPNP_RESULT_SUCCESS:
+			out.err = "the router said no (%d)" % m
+		else:
+			out.ip = u.query_external_address()
+			out["u"] = u
+	call_deferred("_upnp_done", out)
+	return out
+
+
+func _upnp_unmap(args: Array) -> int:
+	var u = args[1] if args.size() > 1 and args[1] != null else UPNP.new()
+	if args.size() < 2 or args[1] == null:
+		if u.discover(1500, 2, "InternetGatewayDevice") != UPNP.UPNP_RESULT_SUCCESS or not u.get_gateway() or not u.get_gateway().is_valid_gateway():
+			return -1
+	return u.delete_port_mapping(args[0], "UDP")
+
+
+## Quitting with the room open: give the router its port back now (one quick call to it).
+func _exit_tree() -> void:
+	if _upnp_port > 0 and _upnp_obj != null:
+		_upnp_obj.delete_port_mapping(_upnp_port, "UDP")
+		_upnp_port = 0
+
+
+func _upnp_done(out: Dictionary) -> void:
+	_upnp_thread = null
+	if out.gen != _upnp_gen or _wan == null or out.port != _wan_port:
+		if out.err == "":
+			_upnp_run("_upnp_unmap", [out.port, out.get("u")])     # the room closed meanwhile: give it back
+		return
+	if out.err != "":
+		if out.err != _upnp_said:
+			print("[sahur-net] upnp: %s" % out.err)
+		_upnp_said = out.err
+		return
+	_upnp_port = out.port
+	_upnp_obj = out.get("u")
+	var c = "%s:%d" % [out.ip, out.port]
+	if not _public_v4(out.ip):
+		print("[sahur-net] upnp: udp %d open, but this router is behind another (%s)" % [out.port, out.ip])
+	elif not c in _cands:
+		_cands.push_front(c)
+		_cand_dirty = true
+		print("[sahur-net] the router opened udp %d (upnp) · %s" % [out.port, c])
+
+
+func _reap_threads() -> void:
+	for t in _old_threads.duplicate():
+		if not t.is_alive():
+			t.wait_to_finish()
+			_old_threads.erase(t)
 
 
 # ------------------------------------------------------------------ ferrying datagrams
@@ -580,6 +720,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if not _old_threads.empty():
+		_reap_threads()
 	if mode == "":
 		return
 	if _retry_t > 0.0:

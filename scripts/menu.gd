@@ -474,7 +474,9 @@ func _cp_reset() -> void:
 ## The line under the code: who is here, and (joined) how good the connection is.
 func _lobby_info() -> void:
 	if Net.is_server():
-		lobby_info.text = ("your ip: %s  ·  udp %d  ·  %d/%d operatives" % [", ".join(PoolStringArray(Net.local_ips())), Net.PORT, Net.players.size(), Net.MAX_PLAYERS]).to_lower()
+		var pth = Net.room.path() if Net.room else ""
+		lobby_info.text = ("your ip: %s  ·  udp %d  ·  %d/%d operatives%s" % [", ".join(PoolStringArray(Net.local_ips())), Net.PORT, Net.players.size(), Net.MAX_PLAYERS,
+				("  ·  " + pth) if pth != "" else ""]).to_lower()
 	else:
 		var conn = ""
 		if Net.ping_ms >= 0:
