@@ -531,8 +531,16 @@ func _close_settings() -> void:
 
 
 # ------------------------------------------------------------------ island
+var _island_tw: SceneTreeTween = null
+
+
 func _set_island(t: String, expanded: bool) -> void:
+	# one island animation at a time: a line that arrives while the last one is fading out
+	# must not be faded out with it
+	if _island_tw != null and _island_tw.is_valid():
+		_island_tw.kill()
 	var tw = create_tween()
+	_island_tw = tw
 	if expanded:
 		island_label.text = t.to_lower()
 		island_label.modulate.a = 0.0

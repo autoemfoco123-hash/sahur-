@@ -32,9 +32,9 @@ BEAT = 60.0 / 96.0           # the montage's pulse
 M0 = 32.4                    # montage downbeat
 EDIT = [
     (0.0, 3.5, "card", {"lines": ["03:00 am"], "sub": "hush field feed · operative 03", "size": 34}),
-    (3.5, 11.0, "clip", {"name": "s0walk", "at": 0.0}),
+    (3.5, 11.0, "clip", {"name": "s0walk3", "at": 0.0}),
     (11.0, 13.0, "card", {"lines": ["every night, at 3 am,"], "size": 40}),
-    (13.0, 18.6, "clip", {"name": "s0walk", "at": 9.6}),
+    (13.0, 18.6, "clip", {"name": "s0walk3", "at": 9.9}),
     (18.6, 21.4, "card", {"lines": ["he calls three times.", "answer him."], "size": 40, "stagger": 1.3}),
     (21.4, 27.0, "clip", {"name": "s0tung", "at": 0.6}),
     (27.0, 28.0, "card", {"lines": ["stay quiet,"], "size": 44, "flash": True}),
@@ -42,28 +42,32 @@ EDIT = [
     (30.0, 30.4, "black", {}),
     (30.4, M0, "card", {"lines": ["and he comes for the quiet one."], "size": 40}),
     # the montage: a cut on every second downbeat
-    (M0 + 0 * 4 * BEAT, M0 + 1 * 4 * BEAT, "clip", {"name": "s1walk", "at": 0.6}),
-    (M0 + 1 * 4 * BEAT, M0 + 2 * 4 * BEAT, "clip", {"name": "s1key", "at": 1.5, "over": "never look away from the keys."}),
+    (M0 + 0 * 4 * BEAT, M0 + 0.5 * 4 * BEAT, "clip", {"name": "s1walk", "at": 0.0}),
+    (M0 + 0.5 * 4 * BEAT, M0 + 1 * 4 * BEAT, "clip", {"name": "s1key", "at": 0.4}),
+    (M0 + 1 * 4 * BEAT, M0 + 2 * 4 * BEAT, "clip", {"name": "s1key", "at": 2.0, "over": "never look away from the keys."}),
     (M0 + 2 * 4 * BEAT, M0 + 3 * 4 * BEAT, "clip", {"name": "s2field", "at": 1.0, "over": "photograph everything."}),
-    (M0 + 3 * 4 * BEAT, M0 + 3.5 * 4 * BEAT, "clip", {"name": "s3walk", "at": 0.6}),
+    (M0 + 3 * 4 * BEAT, M0 + 3.5 * 4 * BEAT, "clip", {"name": "s3walk", "at": 0.2}),
     (M0 + 3.5 * 4 * BEAT, M0 + 4 * 4 * BEAT, "clip", {"name": "s3_67", "at": 1.6, "flash": True}),
-    (M0 + 4 * 4 * BEAT, M0 + 5 * 4 * BEAT, "clip", {"name": "s35", "at": 0.4, "over": "1 to 8 operatives."}),
+    (M0 + 4 * 4 * BEAT, M0 + 5 * 4 * BEAT, "clip", {"name": "s35", "at": 1.4, "over": "1 to 8 operatives."}),
     (M0 + 5 * 4 * BEAT, 47.4, "card", {"lines": ["it was never only down here."], "size": 40}),
-    (47.4, 51.4, "clip", {"name": "s4run", "at": 0.2}),
-    (51.4, 54.0, "clip", {"name": "s4run", "at": 6.3}),
-    (54.0, 55.0, "clip", {"name": "s4run", "at": 10.9, "flash": True}),
-    (55.0, 59.0, "clip", {"name": "s4boss", "at": 2.0, "glitch": 0.6}),
+    (47.4, 50.6, "clip", {"name": "s4run", "at": 0.9}),
+    (50.6, 52.0, "clip", {"name": "s4run", "at": 4.6}),
+    (52.0, 54.3, "clip", {"name": "s4run", "at": 6.4}),
+    (54.3, 55.0, "clip", {"name": "s4run", "at": 10.8, "flash": True}),
+    (55.0, 56.3, "clip", {"name": "s4boss", "at": 7.2}),
+    (56.3, 57.3, "clip", {"name": "s4key", "at": 0.5, "glitch": 0.35}),
+    (57.3, 59.0, "clip", {"name": "s4key", "at": 6.3}),
     # the rush: a quarter second each
     (59.0, 59.25, "clip", {"name": "s1key", "at": 4.0, "glitch": 0.3}),
     (59.25, 59.5, "clip", {"name": "s3_67", "at": 3.0, "glitch": 0.3}),
     (59.5, 59.75, "clip", {"name": "s35", "at": 3.0, "glitch": 0.3}),
-    (59.75, 60.0, "clip", {"name": "s4boss", "at": 12.0, "glitch": 0.8}),
+    (59.75, 60.0, "clip", {"name": "s4key", "at": 10.0, "glitch": 0.6}),
     (60.0, 60.25, "clip", {"name": "s0tung", "at": 8.2, "glitch": 0.3}),
-    (60.25, 60.5, "clip", {"name": "s4boss", "at": 14.0, "glitch": 1.0}),
+    (60.25, 60.5, "clip", {"name": "s4key", "at": 12.6, "glitch": 0.8}),
     (60.5, 60.75, "clip", {"name": "s1key", "at": 4.4, "glitch": 0.5}),
     (60.75, 61.0, "clip", {"name": "s0tung", "at": 8.8, "glitch": 0.6}),
     (61.0, 62.2, "black", {}),
-    (62.2, 63.4, "clip", {"name": "s0scare", "at": 0.5}),
+    (62.2, 63.4, "clip", {"name": "s0scare", "at": 0.66}),
     (63.4, 64.0, "black", {}),
     (64.0, 69.0, "title", {}),
     (69.0, LEN, "card", {"lines": ["answer him. together."], "sub": "free  ·  pc  ·  mac  ·  linux  ·  android  ·  xbox", "foot": "made by epikdata", "size": 40}),
@@ -180,8 +184,9 @@ def score():
     at(mus, choir(11.6), 47.4, 1.2)
     at(mus, drone(8.0, 32.7), 47.4, 0.3)
     st = load("static_burst")
-    at(mus, st, 55.0, 0.35)
-    at(mus, load("keyscient_rise"), 55.0, 0.5)
+    at(mus, st, 56.3, 0.4)                       # the emergency broadcast cuts in
+    at(mus, load("keyscient_rise"), 56.6, 0.55)
+    at(mus, braam(2.4, 32.7, 1.4), 57.3, 0.85)   # and it rises out of the clouds
     # the rush: a riser to the top, a hit on every cut, then nothing
     at(mus, riser(2.2, 9000), 58.8, 0.75)
     for k in range(8):
@@ -199,11 +204,22 @@ def score():
     return mus
 
 
-# sounds left out of a clip's mix (he chased the camera during the calm walk: no chase music there)
+# sounds left out of a clip's mix (he chased the camera during the calm walk: no chase music there,
+# and none of his footsteps). "name" drops every play of it; "name~" only its short-range 3d plays
+# (his steps), so the call's knocks (the same samples, 2d or heard from 200 m) stay in.
 CLIP_EXCLUDE = {
-    "s0walk": ["chase_tung", "tung_0", "tung_1", "tung_2"],
+    "s0walk3": ["chase_tung", "tung_0~", "tung_1~", "tung_2~"],
     "s0tung": ["chase_tung"],
 }
+
+
+def _dropped(p, drop):
+    base = os.path.basename(p["s"])
+    for d in drop:
+        near = d.endswith("~")
+        if base.startswith(d.rstrip("~") + ".") and (not near or (p.get("k") == "3d" and p.get("md", 999) < 100)):
+            return True
+    return False
 
 
 def clip_audio(clips, name):
@@ -218,7 +234,7 @@ def clip_audio(clips, name):
                     if not line.strip():
                         continue
                     r = json.loads(line)
-                    r["P"] = [p for p in r["P"] if not any(os.path.basename(p["s"]).startswith(d + ".") for d in drop)]
+                    r["P"] = [p for p in r["P"] if not _dropped(p, drop)]
                     fo.write(json.dumps(r) + "\n")
             log = kept
         subprocess.run([sys.executable, os.path.join(ROOT, "tools", "mix_log.py"), log, path, "30"], check=True)
@@ -228,7 +244,7 @@ def clip_audio(clips, name):
     return a.reshape(-1, w.getnchannels()).T if w.getnchannels() == 2 else np.vstack([a, a])
 
 
-CLIP_GAIN = {"s0walk": 0.9, "s0tung": 0.6, "s0scare": 1.0, "s4run": 0.75, "s4boss": 0.8}
+CLIP_GAIN = {"s0walk3": 0.9, "s0tung": 0.6, "s0scare": 1.0, "s4run": 0.75, "s4boss": 0.8, "s4key": 0.8}
 
 
 def soundtrack(clips):
