@@ -17,8 +17,8 @@ set -euo pipefail
 G="$(realpath "$1")"
 SDK="$(realpath "$2")"
 K="$(realpath "$3")"
-CODE="${4:-45}"
-NAME="${5:-4.5}"
+CODE="${4:-46}"
+NAME="${5:-4.5.1}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$(realpath -m "${6:-$ROOT/build/play}")"
 PKG="${PKG:-com.epikdata.sahur}"   # the Play Store package name: permanent once uploaded

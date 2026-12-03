@@ -420,9 +420,10 @@ static func _teeth_mesh() -> ArrayMesh:
 			var b = _face_p(x + w, edge, -0.006)
 			var back = _face_p(x, edge, -0.04)
 			var t = _face_p(tip.x, tip.y, -0.016)
-			# a thin pyramid (front face and two sides), both windings: seen from any side
+			# a thin pyramid (front face and two sides), both windings: seen from any side. Godot's
+			# front faces wind clockwise, so each winding's outward normal is (c - a) x (b - a)
 			for tri in [[a, b, t], [b, back, t], [back, a, t]]:
-				var nrm: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
+				var nrm: Vector3 = (tri[2] - tri[0]).cross(tri[1] - tri[0]).normalized()
 				for v in tri:
 					st.add_normal(nrm)
 					st.add_vertex(v)
