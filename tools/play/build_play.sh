@@ -21,6 +21,7 @@ CODE="${4:-43}"
 NAME="${5:-4.3}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$(realpath -m "${6:-$ROOT/build/play}")"
+PKG="${PKG:-com.epikdata.sahur}"   # the Play Store package name: permanent once uploaded
 PASS="$(tr -d '\r\n' <"$K/upload.pass")"
 VER="$("$G" --version | grep -oE '^[0-9]+\.[0-9]+(\.[0-9]+)?\.[a-z0-9]+' | head -1)"
 TPL="$HOME/.local/share/godot/templates/$VER/android_source.zip"
@@ -47,9 +48,9 @@ grep -E 'compileSdk|targetSdk|buildTools' "$W/android/build/config.gradle" | hea
 
 # the Play preset: the Android preset, as a signed gradle AAB with the upload key
 n=$(grep -c '^\[preset\.[0-9]*\]' "$W/export_presets.cfg")
-python3 - "$W/export_presets.cfg" "$n" "$K/upload.keystore" "$PASS" "$CODE" "$NAME" <<'EOF'
+python3 - "$W/export_presets.cfg" "$n" "$K/upload.keystore" "$PASS" "$CODE" "$NAME" "$PKG" <<'EOF'
 import re, sys
-path, n, ks, pw, code, name = sys.argv[1:]
+path, n, ks, pw, code, name, pkg = sys.argv[1:]
 s = open(path).read()
 m = re.search(r'(\[preset\.(\d+)\]\n(?:(?!\[preset).*\n)*?name="Android"\n(?:(?!\[preset).*\n)*)(\[preset\.\2\.options\]\n(?:(?!\[preset).*\n?)*)', s)
 head, opts = m.group(1), m.group(3)
@@ -71,6 +72,8 @@ put('keystore/release_password', '"%s"' % pw)
 put('version/code', code)
 put('version/name', '"%s"' % name)
 put('package/signed', 'true')
+put('package/unique_name', '"%s"' % pkg)
+put('package/name', '"Sahur"')
 open(path, 'a').write('\n' + head + '\n' + opts.rstrip('\n') + '\n')
 EOF
 # the editor's android settings: this sdk, and java 17 (godot 3.6's gradle build refuses any other)
