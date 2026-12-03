@@ -154,7 +154,8 @@ func _idle(_d: float) -> bool:
 			net.players[2] = net._new_player("bot")
 			net.players[2].in_game = true
 			net.state = net.PLAYING
-			root.get_node("Game").forced_seed = 1234
+			if root.get_node("Game").forced_seed < 0:
+				root.get_node("Game").forced_seed = 1234
 		change_scene(scene)
 	if n > 150 and (n % 100 == 0 or ("perf" in OS.get_cmdline_args() and n % 4 == 0)):
 		print("fps ", Engine.get_frames_per_second(), " gfx ", root.get_node("Game").settings.gfx,

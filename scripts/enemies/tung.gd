@@ -582,6 +582,9 @@ func set_state(s) -> void:
 
 ## On the tape or off it: hidden, he has no body, no light, no sound of his own.
 func _show(on: bool) -> void:
+	if world.headless:
+		collision_layer = Geo.LAYER_ENEMY if on else 0
+		return
 	if model:
 		model.visible = on
 	if top_light:
