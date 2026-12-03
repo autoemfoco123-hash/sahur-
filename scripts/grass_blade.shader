@@ -15,6 +15,10 @@ uniform vec4 torch0;                      // a goggle torch: eye x, y, z, streng
 uniform vec4 torch0d;                     // its direction xyz, cos of the half angle
 uniform vec4 torch1;                      // a teammate's torch
 uniform vec4 torch1d;
+uniform vec3 torch0c = vec3(1.0);         // your torch's colour (a lens from the shop)
+uniform sampler2D gobo0 : hint_white;     // a pattern cut in your lens (keyhole, 67)
+uniform float gobo0_on = 0.0;
+uniform vec4 flare = vec4(0.0);           // a flare on the floor: x, y, z, strength
 
 varying float hgt;
 varying float gust;
@@ -38,11 +42,45 @@ float torch_e(vec4 tp, vec4 td, vec3 p, vec3 n) {
 	return tp.w * ((cone + rim) * fall + near) * (0.25 + 0.75 * lam);
 }
 
+// a pattern cut in your torch's lens: brighter inside it, dimmer round it
+float gobo_k(vec3 p) {
+	if (gobo0_on <= 0.0) {
+		return 1.0;
+	}
+	vec3 ld = normalize(p - torch0.xyz);
+	vec3 r = normalize(cross(torch0d.xyz, vec3(0.0, 1.0, 0.0)) + vec3(0.0001, 0.0, 0.0));
+	vec3 u = cross(r, torch0d.xyz);
+	float s = sqrt(max(1.0 - torch0d.w * torch0d.w, 0.0001));
+	vec2 uv = vec2(dot(ld, r), dot(ld, u)) / s;
+	float g = texture(gobo0, clamp(vec2(uv.x, -uv.y) * 0.5 + 0.5, 0.0, 1.0)).r;
+	return mix(1.0, 0.35 + g, gobo0_on);
+}
+
+// a red flare lying on the floor
+float flare_e(vec3 p, vec3 n) {
+	if (flare.w <= 0.0) {
+		return 0.0;
+	}
+	vec3 L = flare.xyz - p;
+	float d = max(length(L), 0.001);
+	float lam = max(dot(n, L / d), 0.0);
+	return flare.w * (0.25 + 0.75 * lam) / (1.0 + d * d * 0.14);
+}
+
+// every torch (yours in its colour, a teammate's) and the flare, with a soft knee: a wall right
+// in front of you is bright, never a white disc
+vec3 torch_sum(vec3 p, vec3 n) {
+	float t0 = torch_e(torch0, torch0d, p, n) * gobo_k(p);
+	float t1 = torch_e(torch1, torch1d, p, n);
+	float fe = flare_e(p, n);
+	float te = (t0 + t1 + fe) * 1.35;
+	return (t0 * torch0c + vec3(t1) + fe * vec3(1.0, 0.22, 0.12)) * 1.35 * 1.25 / (1.0 + te * 0.9);
+}
+
 vec3 torch_light(vec3 view_pos, vec3 view_nrm, mat4 cam) {
 	vec3 wp = (cam * vec4(view_pos, 1.0)).xyz;
 	vec3 wn = normalize((cam * vec4(view_nrm, 0.0)).xyz);
-	float te = (torch_e(torch0, torch0d, wp, wn) + torch_e(torch1, torch1d, wp, wn)) * 1.35;
-	return vec3(0.92, 1.0, 0.94) * (te / (1.0 + te * 0.9) * 1.25 * dark);
+	return vec3(0.92, 1.0, 0.94) * torch_sum(wp, wn) * dark;
 }
 
 void vertex() {

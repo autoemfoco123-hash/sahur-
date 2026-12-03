@@ -7,7 +7,7 @@ extends Node
 ##   the calls, catches, escapes and the end of the round; each player sends its own movement
 ## Every RPC lives on this autoload (/root/Net), so node paths always match on all peers.
 
-const VERSION = "sahur-mp-8"
+const VERSION = "sahur-mp-9"
 const PORT = 7777
 const DISCOVERY_PORT = 7778
 const MAX_PLAYERS = 8
@@ -110,6 +110,26 @@ func pcolor(id: int) -> Color:
 	return players[id].color if players.has(id) else Color(1, 1, 1)
 
 
+## The suit an operative wears (the shop's skins), and the colour of its torch.
+func pskin(id: int) -> String:
+	if not active():
+		return Wallet.skin
+	return str(players[id].get("skin", "default")) if players.has(id) else "default"
+
+
+func ptorch(id: int) -> String:
+	if not active():
+		return Wallet.torch
+	return str(players[id].get("torch", "default")) if players.has(id) else "default"
+
+
+## An item this operative brought into the run and has not used yet (server's word).
+func has_item(id: int, item: String) -> bool:
+	if not active():
+		return Wallet.has_item(item)
+	return players.has(id) and int(players[id].get("run", {}).get(item, 0)) > 0
+
+
 ## Players taking part in the current round, in a stable order (spawn slots).
 func round_ids() -> Array:
 	var ids = []
@@ -128,14 +148,32 @@ func local_ips() -> Array:
 	return out
 
 
-func _new_player(n: String) -> Dictionary:
+func _new_player(n: String, look := {}) -> Dictionary:
 	var used = []
 	for id in players:
 		used.append(players[id].cidx)
 	var ci = 0
 	while ci in used and ci < COLORS.size() - 1:
 		ci += 1
-	return {"name": _clean(n), "cidx": ci, "color": COLORS[ci], "ready": false, "alive": true, "escaped": false, "in_game": false, "photo": 0, "photo_of": "", "sector": 0, "points": 0, "photo_best": {}}
+	var p = {"name": _clean(n), "cidx": ci, "color": COLORS[ci], "ready": false, "alive": true, "escaped": false, "in_game": false, "photo": 0, "photo_of": "", "sector": 0, "points": 0, "photo_best": {},
+		"skin": "default", "torch": "default", "items": [], "run": {}, "lucky": {}, "wind_t": -1.0}
+	_apply_look(p, look)
+	return p
+
+
+## What an operative wears and brings (from its wallet), checked against the catalog.
+func _apply_look(p: Dictionary, look) -> void:
+	if typeof(look) != TYPE_DICTIONARY:
+		return
+	p.skin = Wallet.valid_skin(str(look.get("skin", p.get("skin", "default"))))
+	p.torch = Wallet.valid_torch(str(look.get("torch", p.get("torch", "default"))))
+	var items = []
+	var li = look.get("items", [])
+	if typeof(li) == TYPE_ARRAY:
+		for it in li:
+			if not Wallet.entry("item", str(it)).empty() and not str(it) in items and items.size() < Wallet.MAX_ITEMS:
+				items.append(str(it))
+	p.items = items
 
 
 func _clean(n: String) -> String:
@@ -163,7 +201,7 @@ func host(name_: String, as_dedicated := false, online := true) -> bool:
 	players = {}
 	chat_log = []
 	if not dedicated:
-		players[1] = _new_player(name_)
+		players[1] = _new_player(name_, Wallet.look())
 	state = LOBBY
 	_start_beacon()
 	_log("server up · udp %d · %s" % [PORT, ", ".join(PoolStringArray(local_ips()))])
@@ -262,7 +300,7 @@ func _drop_peer(np) -> void:
 func _on_connected() -> void:
 	_patient(1)
 	ping_ms = -1
-	rpc_id(1, "_hello", _my_name, VERSION)
+	rpc_id(1, "_hello", _my_name, VERSION, Wallet.look())
 
 
 ## Give this peer a long time before calling it gone (see PEER_TIMEOUT).
@@ -306,7 +344,7 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 # ------------------------------------------------------------------ lobby (server side)
-remote func _hello(name_: String, version: String) -> void:
+remote func _hello(name_: String, version: String, look := {}) -> void:
 	var id = get_tree().get_rpc_sender_id()
 	if version != VERSION:
 		rpc_id(id, "_kicked", "this server runs another version of sahur")
@@ -314,7 +352,7 @@ remote func _hello(name_: String, version: String) -> void:
 	if players.size() >= MAX_PLAYERS:
 		rpc_id(id, "_kicked", "server full")
 		return
-	players[id] = _new_player(name_)
+	players[id] = _new_player(name_, look)
 	rpc_id(id, "_welcome", server_name, state == PLAYING, chat_log)
 	_say("%s joined" % players[id].name)
 	_sync()
@@ -323,6 +361,26 @@ remote func _hello(name_: String, version: String) -> void:
 
 remote func _ready_req(r: bool) -> void:
 	_set_ready(get_tree().get_rpc_sender_id(), r)
+
+
+## A new suit, torch or items, chosen in the lobby.
+remote func _look_req(look: Dictionary) -> void:
+	var id = get_tree().get_rpc_sender_id()
+	if players.has(id) and state == LOBBY:
+		_apply_look(players[id], look)
+		_sync()
+
+
+## The wardrobe closed: tell the lobby what you wear now.
+func send_look() -> void:
+	if not active() or dedicated:
+		return
+	if is_server():
+		if players.has(my_id()) and state == LOBBY:
+			_apply_look(players[my_id()], Wallet.look())
+			_sync()
+	else:
+		rpc_id(1, "_look_req", Wallet.look())
 
 
 remote func _chat_req(t: String) -> void:
@@ -412,16 +470,23 @@ func _start_round(cont := false, note := "") -> void:
 			players[id].photo_of = ""
 			players[id].points = 0
 			players[id].photo_best = {}
+			# the items each operative brought: one use each, for the whole run
+			var run = {}
+			for it in players[id].get("items", []):
+				run[it] = 1
+			players[id].run = run
+			players[id].lucky = {}
 		else:
 			players[id].points = int(_cp_points.get(id, players[id].get("points", 0)))
+		players[id].wind_t = -1.0
 	_checkpoint_points()
 	_dead_since = {}
 	state = PLAYING
 	_end_t = -1.0
 	_cont_t = -1.0
 	_log("round %s · %s · seed %d · %d operatives" % ["back at the door" if cont else "start", level_name(), round_seed, players.size()])
-	rpc("_round_start", round_seed, players, level_id, note, continues_left)
-	_round_start(round_seed, players, level_id, note, continues_left)
+	rpc("_round_start", round_seed, players, level_id, note, continues_left, not cont)
+	_round_start(round_seed, players, level_id, note, continues_left, not cont)
 
 
 func _checkpoint_points() -> void:
@@ -465,8 +530,10 @@ remote func _countdown(n: int) -> void:
 		Audio.play("ui_click", -4.0, 1.0 + (COUNTDOWN - n) * 0.06)
 
 
-remote func _round_start(seed_: int, p: Dictionary, lvl := "0", note := "", cont_left := -1) -> void:
+remote func _round_start(seed_: int, p: Dictionary, lvl := "0", note := "", cont_left := -1, fresh := true) -> void:
 	players = p
+	if fresh and not dedicated and players.has(my_id()) and players[my_id()].in_game:
+		Wallet.start_run()          # a new run: the items you brought are spent now
 	round_seed = seed_
 	level_id = lvl
 	pending_note = note
@@ -540,6 +607,12 @@ remote func _ev(type: String, args: Array) -> void:
 		"died":
 			if players.has(args[0]):
 				players[args[0]].alive = false
+				# second wind: back up on your own, once (the server counts it down)
+				if int(players[args[0]].get("run", {}).get("wind", 0)) > 0:
+					players[args[0]].run.erase("wind")
+					players[args[0]].wind_t = 6.5
+					if args[0] == my_id():
+						Wallet.use_item("wind")
 		"escaped":
 			if players.has(args[0]):
 				players[args[0]].escaped = true
@@ -550,6 +623,9 @@ remote func _ev(type: String, args: Array) -> void:
 			if players.has(args[0]):
 				players[args[0]].alive = true
 				players[args[0]].sector = args[1]
+				players[args[0]].wind_t = -1.0
+				if args[0] == my_id() and args.size() > 2 and args[2] == "wind":
+					Wallet.use_item("wind")       # (if the "died" above did not already)
 		"points":
 			if players.has(args[0]):
 				players[args[0]].points = args[1]
@@ -645,9 +721,28 @@ func _handle(id: int, type: String, args: Array) -> void:
 			var locked = lv and lv.has_method("exit_locked") and lv.exit_locked()
 			if p.alive and not p.escaped and not locked and int(p.sector) >= last:
 				event("escaped", [id])
+		"item":
+			# flare / decoy / cell: spend it (once) and tell everybody where
+			var it = str(args[0]) if args.size() > 0 else ""
+			if p.alive and not p.escaped and int(p.get("run", {}).get(it, 0)) > 0:
+				p.run[it] = int(p.run[it]) - 1
+				event("item", [id, it, args[1] if args.size() > 1 else Vector3.ZERO, int(p.sector)])
 		_:
 			if lv and lv.has_method("on_request"):
 				lv.on_request(id, type, args)
+
+
+## Server: second winds counting down; at zero that operative gets back up at the door.
+func _wind_step(delta: float) -> void:
+	for id in round_ids():
+		var p = players[id]
+		if float(p.get("wind_t", -1.0)) > 0.0:
+			p.wind_t -= delta
+			if p.wind_t <= 0.0:
+				p.wind_t = -1.0
+				if not p.alive and not p.escaped:
+					_log("%s: second wind" % p.name)
+					event("revived", [id, int(p.sector), "wind"])
 
 
 ## Server: points for an operative (photos, missions).
@@ -696,7 +791,7 @@ func _check_round_end() -> void:
 		return
 	for id in players:
 		var p = players[id]
-		if p.in_game and p.alive and not p.escaped:
+		if p.in_game and (p.alive or float(p.get("wind_t", -1.0)) > 0.0) and not p.escaped:
 			return
 	if world and world.has_method("round_hold") and world.round_hold():
 		return            # the sector sends everybody back in (the boss fight)
@@ -804,6 +899,7 @@ func _physics_process(delta: float) -> void:
 				_start_round(true, note)
 		if state == PLAYING and world:
 			_revive_step(delta)
+			_wind_step(delta)
 		if state == PLAYING and world:
 			_enemy_t -= delta
 			if _enemy_t <= 0.0:

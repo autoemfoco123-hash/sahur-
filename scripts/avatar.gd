@@ -3,6 +3,7 @@ extends Spatial
 ## footsteps and a name tag. Dead operatives stop updating and just stand there.
 
 const OperativeModel = preload("res://scripts/operative_model.gd")
+const Skins = preload("res://scripts/skins.gd")
 const DELAY = 0.1
 
 var id = 0
@@ -25,19 +26,27 @@ var _prev = Vector3.ZERO
 var _vel = Vector3.ZERO    # how fast it was going between its last two states (to see ahead)
 var _last_t = -1           # the sender's clock on the last state (ms, 16 bits)
 var _last_rx = 0           # when it arrived (our clock)
+var skin = "default"
+var _jaw: Spatial          # the dummy's jaw
+var _talk = 0.0            # how long the jaw still clacks
+var _idle = 0.0            # standing still this long (the six seven gesture)
+var _stop_t = 0.0          # vhs: the next frame of the stop-motion
+var _gest = 0.0
 
 
-func setup(peer_id: int, pname: String, color: Color, headless := false) -> void:
+func setup(peer_id: int, pname: String, color: Color, headless := false, skin_id := "default") -> void:
 	id = peer_id
+	skin = skin_id
 	if headless:
 		# dedicated server: only the position matters
 		model = Spatial.new()
 		add_child(model)
 		return
-	model = OperativeModel.build(color)
+	model = OperativeModel.build(color, skin)
 	add_child(model)
 	for n in ["hips", "torso", "head", "armL", "armR", "elbowL", "elbowR", "legL", "legR", "kneeL", "kneeR"]:
 		_j[n] = model.find_node(n, true, false)
+	_jaw = model.find_node("jaw", true, false)
 	tag = Label3D.new()
 	tag.text = pname
 	tag.font = UI.font("medium", 40)
@@ -123,7 +132,20 @@ func _process(delta: float) -> void:
 	var v = (translation - _prev) / max(delta, 0.0001)
 	_prev = translation
 	speed = lerp(speed, Vector2(v.x, v.z).length(), clamp(delta * 8.0, 0.0, 1.0))
+	_idle = _idle + delta if speed < 0.25 else 0.0
+	var fps = Skins.stop_fps(skin)
+	if fps > 0.0 and model:
+		# on tape, in stops: the pose only changes a few times a second, and jumps a little
+		_stop_t -= delta
+		_steps()
+		if _stop_t > 0.0:
+			return
+		_stop_t = 1.0 / fps
+		model.translation = Vector3(rand_range(-0.02, 0.02), 0, rand_range(-0.02, 0.02)) if randf() < 0.3 else Vector3.ZERO
+		_animate(1.0 / fps)
+		return
 	_animate(delta)
+	_steps()
 
 
 func _animate(delta: float) -> void:
@@ -150,15 +172,45 @@ func _animate(delta: float) -> void:
 		var el: Spatial = _j["elbow" + s]
 		arm.rotation = Vector3(-sin(ph) * 0.45 * w, 0, (0.08 if side == 0 else -0.08))
 		el.rotation.x = 0.35 + 0.35 * w
+	# six seven: stand still long enough and the hands start weighing it, palms up, 6... 7...
+	if skin in ["sixseven", "ultra67"]:
+		_gest = move_toward(_gest, 1.0 if _idle > 2.5 else 0.0, delta * 3.0)
+		if _gest > 0.0:
+			var t = OS.get_ticks_msec() / 1000.0 * 5.5
+			for side in [0, 1]:
+				var s = "L" if side == 0 else "R"
+				var bob = sin(t + (0.0 if side == 0 else PI)) * 0.32
+				var arm: Spatial = _j["arm" + s]
+				var el: Spatial = _j["elbow" + s]
+				arm.rotation = arm.rotation.linear_interpolate(Vector3(-0.35 + bob, 0, (0.22 if side == 0 else -0.22)), _gest)
+				el.rotation.x = lerp(el.rotation.x, -1.35 + bob * 0.4, _gest)
+	# the dummy's jaw: it clacks while its operative shouts or talks
+	if _jaw:
+		_talk = max(_talk - delta, 0.0)
+		_jaw.rotation.x = -abs(sin(OS.get_ticks_msec() * 0.028)) * 0.45 if _talk > 0.0 else lerp(_jaw.rotation.x, 0.0, 0.3)
+
+
+## Footsteps you can hear through the office (the tung suit: wood knocking on the floor).
+func _steps() -> void:
 	if tag == null:
 		return
-	# footsteps you can hear through the office
 	var idx = int(floor(_ph / PI))
 	if idx != _last_step:
 		_last_step = idx
 		if speed > 0.8 and not spectated:
-			Audio.play_at("step_grass", global_transform.origin, get_parent(), -14.0 - crouch * 6.0, rand_range(0.88, 1.08), 22.0)
+			if skin == "tung":
+				Audio.play_at("tung", global_transform.origin, get_parent(), -22.0 - crouch * 6.0, rand_range(1.3, 1.6), 22.0)
+			else:
+				Audio.play_at("step_grass", global_transform.origin, get_parent(), -14.0 - crouch * 6.0, rand_range(0.88, 1.08), 22.0)
 
 
 func shout() -> void:
-	Audio.play_at("shout", global_transform.origin + Vector3(0, 1.6, 0), get_parent(), 2.0, rand_range(0.92, 1.06), 70.0)
+	Audio.play_at(Skins.shout_sound(skin), global_transform.origin + Vector3(0, 1.6, 0), get_parent(), 2.0, rand_range(0.92, 1.06), 70.0)
+	talk(1.2)
+
+
+## The dummy's jaw goes (a shout, a chat message).
+func talk(secs: float) -> void:
+	if _jaw and _talk <= 0.0:
+		Audio.play_at("key_jaw", global_transform.origin + Vector3(0, 1.7, 0), get_parent(), -8.0, rand_range(1.2, 1.4), 18.0)
+	_talk = max(_talk, secs)

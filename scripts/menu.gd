@@ -33,6 +33,10 @@ var sector_btn: Label
 var status: Label
 var count_label: Label
 var settings
+var wardrobe
+var col: VBoxContainer
+var _head = []                # the big title and its line: put away where the screen needs room
+var players_scroll: ScrollContainer
 var title: Label
 var _t = 0.0
 var _jump = 6.0
@@ -128,19 +132,27 @@ func _build_ui() -> void:
 	UI.full_rect(root)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
+	# the wardrobe: your coins and your operative on the right; its shop opens on the left
+	wardrobe = preload("res://scripts/wardrobe.gd").new()
+	root.add_child(wardrobe)
+	wardrobe.connect("opened", self, "_wardrobe_opened")
+	wardrobe.connect("closed", self, "_wardrobe_closed")
 	var box = VBoxContainer.new()
+	col = box
 	box.rect_position = Vector2(90, 80)
 	box.add_constant_override("separation", 4)
 	root.add_child(box)
 	title = UI.label("sahur", 140, UI.WHITE, "thin")
 	box.add_child(title)
-	box.add_child(UI.label("tung tung tung sahur. answer him.  together.", 18, UI.SOFT))
-	box.add_child(UI.label(" ", 18))
+	_head = [title, UI.label("tung tung tung sahur. answer him.  together.", 18, UI.SOFT), UI.label(" ", 18)]
+	box.add_child(_head[1])
+	box.add_child(_head[2])
 	# --- main
 	menu = VBoxContainer.new()
 	box.add_child(menu)
 	menu.add_child(UI.button("host a game", self, "_show", ["host"]))
 	menu.add_child(UI.button("join a game", self, "_show", ["join"]))
+	menu.add_child(UI.button("wardrobe", wardrobe, "open"))
 	menu.add_child(UI.button("settings", self, "_open_settings"))
 	menu.add_child(UI.button("quit", self, "_quit"))
 	# --- host
@@ -209,6 +221,16 @@ func _build_ui() -> void:
 	cp_reset = UI.button("start over", self, "_cp_reset", [], 15)
 	cp_box.add_child(cp_reset)
 	cp_box.visible = false
+	# the buttons right under the code: however many join, they stay on the screen
+	var lb = HBoxContainer.new()
+	lb.add_constant_override("separation", 8)
+	lobby_box.add_child(lb)
+	ready_btn = UI.button("i'm ready", self, "_toggle_ready")
+	lb.add_child(ready_btn)
+	start_btn = UI.button("start now", Net, "force_start")
+	lb.add_child(start_btn)
+	lb.add_child(UI.button("wardrobe", wardrobe, "open"))
+	lb.add_child(UI.button("leave", self, "_do_leave"))
 	# one run, every sector in a row: each exit door opens into the next one
 	var route = PoolStringArray()
 	for l in Game.LEVELS:
@@ -217,11 +239,16 @@ func _build_ui() -> void:
 	sector_btn.autowrap = true
 	lobby_box.add_child(sector_btn)
 	var grp = UI.group_panel()
-	grp.rect_min_size = Vector2(520, 0)
+	grp.rect_min_size = Vector2(560, 0)
 	lobby_box.add_child(grp)
+	# the list scrolls when the room is full and the screen is short
+	players_scroll = ScrollContainer.new()
+	players_scroll.scroll_horizontal_enabled = false
+	grp.add_child(players_scroll)
 	lobby_players = VBoxContainer.new()
 	lobby_players.add_constant_override("separation", 6)
-	grp.add_child(lobby_players)
+	lobby_players.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	players_scroll.add_child(lobby_players)
 	chat_label = UI.label("", 14, UI.SOFT)
 	chat_label.autowrap = true
 	chat_label.rect_min_size = Vector2(520, 62)
@@ -231,14 +258,6 @@ func _build_ui() -> void:
 	chat_field.rect_min_size = Vector2(520, 0)
 	chat_field.connect("text_entered", self, "_on_chat")
 	lobby_box.add_child(chat_field)
-	var lb = HBoxContainer.new()
-	lb.add_constant_override("separation", 8)
-	lobby_box.add_child(lb)
-	ready_btn = UI.button("i'm ready", self, "_toggle_ready")
-	lb.add_child(ready_btn)
-	start_btn = UI.button("start now", Net, "force_start")
-	lb.add_child(start_btn)
-	lb.add_child(UI.button("leave", self, "_do_leave"))
 	# status line + countdown
 	status = UI.label("", 15, UI.AMBER)
 	status.autowrap = true
@@ -255,6 +274,7 @@ func _build_ui() -> void:
 	settings.rect_position = Vector2(80, 140)
 	root.add_child(settings)
 	settings.connect("closed", self, "_close_settings")
+	Wallet.connect("changed", self, "_look_changed")
 	var hint = UI.label("headphones recommended · he screams loud · don't play at 3 am · %s" % Net.VERSION, 13, UI.FAINT)
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
@@ -300,7 +320,12 @@ func _field(text: String, placeholder: String) -> LineEdit:
 
 
 func _show(which: String) -> void:
+	if wardrobe and wardrobe.is_open():
+		wardrobe.close()
 	menu.visible = which == "main"
+	for c in _head:
+		c.visible = not which in ["join", "lobby"]
+	col.rect_position.y = 36 if which in ["join", "lobby"] else 80
 	host_box.visible = which == "host"
 	join_box.visible = which == "join"
 	lobby_box.visible = which == "lobby"
@@ -332,6 +357,8 @@ func _pad_focus() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if wardrobe.is_open():
+		return
 	if event.is_action_pressed("ui_cancel") and (host_box.visible or join_box.visible) and not settings.visible:
 		_show("main")
 		get_tree().set_input_as_handled()
@@ -405,12 +432,17 @@ func _on_net_message(t: String) -> void:
 
 func _on_failed(reason: String) -> void:
 	count_label.text = ""
+	wardrobe.visible = true
 	if lobby_box.visible:
 		_show("main")
 	status.text = reason
 
 
 func _on_countdown(n: int) -> void:
+	# the big number needs the right of the screen: the card steps aside
+	if n >= 0 and wardrobe.is_open():
+		wardrobe.close()
+	wardrobe.visible = n < 0
 	if n > 0:
 		count_label.text = str(n)
 		count_label.modulate.a = 1.0
@@ -472,11 +504,24 @@ func _refresh_lobby() -> void:
 		var dot = UI.label("●", 18, p.color, "medium")
 		h.add_child(dot)
 		var n = UI.label(p.name + ("  (you)" if pid == Net.my_id() else "") + ("  · host" if pid == 1 else ""), 19, UI.WHITE)
-		n.rect_min_size = Vector2(330, 0)
+		n.rect_min_size = Vector2(250, 0)
+		n.clip_text = true
 		h.add_child(n)
+		var sk = Wallet.entry("skin", str(p.get("skin", "default")))
+		var skl = UI.label(sk.name if not sk.empty() and sk.id != "default" else "", 13, Wallet.TIERS.get(sk.get("tier", ""), UI.SOFT), "medium")
+		skl.rect_min_size = Vector2(150, 0)
+		skl.clip_text = true
+		skl.valign = Label.VALIGN_CENTER
+		skl.size_flags_vertical = Control.SIZE_FILL
+		h.add_child(skl)
+		if pid == Net.my_id():
+			wardrobe.set_color(p.color)
 		var r = ("inside · sector %d" % int(p.get("sector", 0))) if p.in_game else ("ready" if p.ready else "—")
 		h.add_child(UI.label(r, 15, UI.GREEN if p.ready else UI.SOFT, "medium"))
 		lobby_players.add_child(h)
+	# the list as tall as the room, but never pushing the chat off a short screen
+	var vh = get_viewport().get_visible_rect().size.y
+	players_scroll.rect_min_size = Vector2(540, clamp(ids.size() * 32 - 6, 26, max(64.0, vh - 480.0)))
 	var me = Net.players.get(Net.my_id())
 	ready_btn.text = "not ready" if me and me.ready else "i'm ready"
 	start_btn.visible = Net.is_server()
@@ -500,7 +545,27 @@ func _refresh_lan() -> void:
 		lan_list.add_child(UI.button(t, self, "_do_join", [ip], 18))
 
 
+func _wardrobe_opened() -> void:
+	col.visible = false
+	settings.visible = false
+
+
+func _wardrobe_closed() -> void:
+	col.visible = true
+	if lobby_box.visible:
+		_refresh_lobby()
+	call_deferred("_pad_focus")
+
+
+## A suit or lens changed in the lobby: the others see it straight away.
+func _look_changed() -> void:
+	if Net.state == Net.LOBBY:
+		Net.send_look()
+
+
 func _open_settings() -> void:
+	if wardrobe.is_open():
+		wardrobe.close()
 	menu.visible = false
 	status.text = ""
 	settings.visible = true

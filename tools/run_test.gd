@@ -438,8 +438,46 @@ func _event(act: String) -> void:
 			if n.has_method("_do_host"):
 				n._do_host()
 				break
+	elif act.begins_with("fakeplayers:"):
+		# a full lobby (host only): pretend operatives in assorted suits
+		var net = root.get_node("Net")
+		var sk = ["tung", "masterkey", "vhs", "dummy", "crew2011", "sixseven", "storm", "brass"]
+		for i in int(act.substr(12)):
+			net.players[10 + i] = net._new_player("operative %d" % (i + 2), {"skin": sk[i % sk.size()]})
+			net.players[10 + i].ready = i % 2 == 0
+		net.emit_signal("players_changed")
+	elif act.begins_with("joinip:"):
+		_menu_node()._do_join(act.substr(7))
+	elif act.begins_with("menushow:"):
+		_menu_node()._show(act.substr(9))
+	elif act.begins_with("menucall:"):
+		_menu_node().call(act.substr(9))
+	elif act.begins_with("ward"):
+		# ward / ward:torch / ward:skin:tung / ward:act (the shop's main button)
+		var wd = _menu_node().wardrobe
+		print("ward ", wd, " open=", wd.is_open() if wd else null)
+		var pa = act.split(":")
+		wd.open()
+		if pa.size() > 1 and pa[1] == "act":
+			wd._act()
+		elif pa.size() > 1 and pa[1] == "close":
+			wd.close()
+		elif pa.size() > 1 and pa[1] == "ad":
+			wd._watch("coins")
+		elif pa.size() > 1:
+			wd._tab(pa[1])
+			wd.tab_btns[pa[1]].pressed = true
+			if pa.size() > 2:
+				wd._select(pa[2])
 	elif w == null:
 		return
+	elif act.begins_with("item:"):
+		# use an item from the shop (given for free here)
+		var id = act.substr(5)
+		root.get_node("Wallet").run_items[id] = 1
+		w.items.use(id)
+	elif act.begins_with("torch:"):
+		root.get_node("Wallet").torch = act.substr(6)
 	elif act == "kill":
 		w.kill("tung", "tung tung tung sahur found you.\nyou should have answered.")
 	elif act == "killkeys":

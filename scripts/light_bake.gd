@@ -26,6 +26,7 @@ var _frames = 0
 var _actor = Plane(0, 0, 0, 0)
 var dark = false          # every lamp dead for good: only the goggles' torches light it
 var _torch = [Plane(0, 0, 0, 0), Plane(0, 0, 1, 1), Plane(0, 0, 0, 0), Plane(0, 0, 1, 1)]
+var _tparams = {}
 var _dirty = false
 var black = false
 
@@ -210,6 +211,13 @@ func set_torch(i: int, eye: Vector3, dir: Vector3, strength: float, half_deg := 
 		m.set_shader_param("torch%dd" % i, d)
 
 
+## Your torch's colour and lens, the flare (see level_base.gd torch_param).
+func torch_param(pname: String, value) -> void:
+	_tparams[pname] = value
+	for m in mats:
+		m.set_shader_param(pname, value)
+
+
 func _push() -> void:
 	for m in mats:
 		_push_one(m)
@@ -229,3 +237,5 @@ func _push_one(m: ShaderMaterial) -> void:
 	for i in 2:
 		m.set_shader_param("torch%d" % i, _torch[i * 2])
 		m.set_shader_param("torch%dd" % i, _torch[i * 2 + 1])
+	for k in _tparams:
+		m.set_shader_param(k, _tparams[k])

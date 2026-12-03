@@ -1,4 +1,5 @@
 extends LevelBase
+const Skins = preload("res://scripts/skins.gd")
 ## SECTOR 4 — JUPITER. (Godot 3)
 ## Behind 6-7 Ultra's door the run does not end: a small white relay room, and in it the Khaby
 ## Lame Mechanism, rebuilt by hush. It tells you where the keys came from (they are taking the
@@ -1158,6 +1159,7 @@ func _process(delta: float) -> void:
 	if _bolt_t <= 0.0:
 		_bolt_t = rand_range(14.0, 30.0) if not dark else rand_range(8.0, 20.0)
 		world.flash(0.25)
+		Skins.storm_flash(self)        # the storm suits light up with the sky
 		if _jsun:
 			_jsun.light_energy = 2.4
 			if dark and _where == "jupiter":

@@ -42,6 +42,9 @@ var _cine_box: PanelContainer
 var missions_box: VBoxContainer
 var points_label: Label
 var points_pop: Label
+var coin_pop: Label
+var items_box: VBoxContainer
+var _coin_tw
 var _photo_tw
 var roster: Label
 var _roster_t = 0.0
@@ -206,6 +209,10 @@ func _ready() -> void:
 	tr.add_child(points_pop)
 	evidence = UI.label("evidence: none yet", 12, UI.AMBER, "medium", Label.ALIGN_RIGHT)
 	tr.add_child(evidence)
+	coin_pop = UI.label("", 14, Color(1.0, 0.86, 0.4), "medium", Label.ALIGN_RIGHT)
+	coin_pop.modulate.a = 0.0
+	tr.add_child(coin_pop)
+	Wallet.connect("earned", self, "_on_coins")
 
 	# bottom-left: brain cells
 	_left = _widget(root, true)
@@ -218,6 +225,18 @@ func _ready() -> void:
 	lv.add_child(cells_num)
 	cells_bar = UI.bar(Color(1, 1, 1, 0.85), 170, 3)
 	lv.add_child(cells_bar)
+	# above it: the items you brought (the usable ones on 1 / 2)
+	items_box = VBoxContainer.new()
+	items_box.add_constant_override("separation", 1)
+	items_box.anchor_top = 1.0
+	items_box.anchor_bottom = 1.0
+	items_box.margin_left = 30
+	items_box.margin_right = 330
+	items_box.margin_top = -200
+	items_box.margin_bottom = -120
+	items_box.alignment = BoxContainer.ALIGN_END
+	items_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(items_box)
 	# bottom-right: goggles status
 	_right = _widget(root, false)
 	var rv = VBoxContainer.new()
@@ -675,6 +694,43 @@ func flash_missions() -> void:
 	for i in 3:
 		tw.tween_property(missions_box, "modulate", Color(1.0, 0.6, 0.2), 0.12)
 		tw.tween_property(missions_box, "modulate", Color(1, 1, 1), 0.18)
+
+
+## Coins earned in the run (wallet.gd): a gold line under the points.
+func _on_coins(amount: int, why: String) -> void:
+	if coin_pop == null:
+		return
+	coin_pop.text = ("+%d coins  ·  %s" % [amount, why]).to_lower()
+	coin_pop.modulate.a = 1.0
+	if _coin_tw and _coin_tw.is_valid():
+		_coin_tw.kill()
+	_coin_tw = create_tween()
+	_coin_tw.tween_interval(2.4)
+	_coin_tw.tween_property(coin_pop, "modulate:a", 0.0, 0.8)
+	Audio.play("pickup", -12.0, 1.25)
+
+
+## The items you still have this run: the usable ones with their key, the others just "on".
+func set_items(items) -> void:
+	if items_box == null or items == null:
+		return
+	for c in items_box.get_children():
+		items_box.remove_child(c)
+		c.queue_free()
+	var slots: Array = items.slots()
+	var touch = load("res://scripts/touch_controls.gd").wanted()
+	var keys = ["◀", "▶"] if Game.has_pad() else (["", ""] if touch else ["1", "2"])
+	for id in items.brought():
+		var e = Wallet.entry("item", id)
+		var i = slots.find(id)
+		var t = e.get("name", id)
+		if i >= 0:
+			t = ("[%s]  %s" % [keys[i], t]) if keys[i] != "" else t
+		else:
+			t = t + "  ·  ready" if id == "wind" else t + "  ·  on"
+		var l = UI.label(t, 14, Color(1.0, 0.86, 0.4) if i >= 0 else UI.SOFT, "medium")
+		l.add_color_override("font_color_shadow", Color(0, 0, 0, 0.85))
+		items_box.add_child(l)
 
 
 func set_points(total: int, gain := 0, why := "") -> void:

@@ -115,6 +115,8 @@ config/icon="res://icon.png"
 Game="*res://scripts/game.gd"
 Audio="*res://scripts/audio.gd"
 Net="*res://scripts/net.gd"
+Wallet="*res://scripts/wallet.gd"
+Ads="*res://scripts/ads.gd"
 
 [display]
 

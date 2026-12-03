@@ -206,3 +206,13 @@ func _animate(delta: float, _spd: float) -> void:
 			var b: Vector3 = _base[n]
 			var h: Spatial = _j[n]
 			h.translation = h.translation.linear_interpolate(Vector3(b.x * 0.3, b.y + 0.15, b.z - 1.1), reach)
+
+
+# ------------------------------------------------------------------ decoy tape (items.gd)
+func can_lure() -> bool:
+	return state in [S.DRIFT, S.CHASE, S.HUNT]
+
+
+func _lured() -> void:
+	if state != S.DRIFT:
+		set_state(S.DRIFT)

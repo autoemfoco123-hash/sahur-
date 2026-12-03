@@ -115,6 +115,8 @@ func _setup_inputs() -> void:
 		"shout": [KEY_Q],
 		"pause": [KEY_ESCAPE, KEY_P],
 		"photo": [KEY_F],
+		"item1": [KEY_1, KEY_G],
+		"item2": [KEY_2, KEY_H],
 	}
 	for action in keys:
 		if not InputMap.has_action(action):
@@ -132,6 +134,7 @@ func _setup_inputs() -> void:
 	var pads = {
 		"jump": [JOY_XBOX_A], "crouch": [JOY_XBOX_B, JOY_L3], "interact": [JOY_XBOX_X],
 		"shout": [JOY_XBOX_Y, JOY_L], "photo": [JOY_R, JOY_R2], "pause": [JOY_START],
+		"item1": [JOY_DPAD_LEFT], "item2": [JOY_DPAD_RIGHT],
 	}
 	for action in pads:
 		for bi in pads[action]:

@@ -22,6 +22,7 @@ var _base: Control
 var _knob: Control
 var _btn_e: TouchScreenButton
 var _buttons = []
+var _item_btns = []
 
 
 static func wanted() -> bool:
@@ -48,6 +49,12 @@ func _ready() -> void:
 	if Net.active():
 		var bt = _add_button("chat", "", 26.0, Color(1, 1, 1, 0.22), Color(1, 1, 1, 0.9))
 		bt.connect("pressed", self, "_on_chat")
+		bt.set_meta("spot", 4)
+	# the items you brought (items.gd): one button each, named after the item
+	for i in 2:
+		var bi = _add_button("item", "item%d" % (i + 1), 30.0, Color(1.0, 0.86, 0.4, 0.3), Color(1.0, 0.9, 0.6))
+		bi.set_meta("spot", 5 + i)
+		_item_btns.append(bi)
 	get_viewport().connect("size_changed", self, "_relayout")
 	_relayout()
 
@@ -80,11 +87,12 @@ func _relayout() -> void:
 	_stick_origin = _stick_center()
 	_place_stick()
 	var vp = get_viewport().get_visible_rect().size
-	var spots = [Vector2(vp.x - 130, vp.y - 110), Vector2(vp.x - 115, vp.y - 285), Vector2(vp.x - 90, 150), Vector2(vp.x - 260, vp.y - 150), Vector2(vp.x - 90, 222)]
+	var spots = [Vector2(vp.x - 130, vp.y - 110), Vector2(vp.x - 115, vp.y - 285), Vector2(vp.x - 90, 150), Vector2(vp.x - 260, vp.y - 150), Vector2(vp.x - 90, 222),
+		Vector2(vp.x - 255, vp.y - 290), Vector2(vp.x - 385, vp.y - 205)]
 	for i in _buttons.size():
 		var b = _buttons[i]
 		var r: float = b.get_meta("r")
-		b.position = spots[i] - Vector2(r, r)
+		b.position = spots[int(b.get_meta("spot")) if b.has_meta("spot") else i] - Vector2(r, r)
 
 
 func _circle(d: float, fill: Color, ring: Color) -> Panel:
@@ -287,3 +295,13 @@ func _process(_d: float) -> void:
 	for b in _buttons:
 		if b != _btn_e:
 			b.visible = not world.dying and not world.my_out and not typing
+	var slots = world.items.slots() if world.items else []
+	for i in _item_btns.size():
+		var bi = _item_btns[i]
+		bi.visible = bi.visible and i < slots.size()
+		if i < slots.size():
+			var l: Label = bi.get_child(0)
+			var nm = {"flare": "flare", "cell": "cell", "decoy": "decoy"}.get(slots[i], slots[i])
+			if l.text != nm:
+				l.text = nm
+				l.add_font_override("font", UI.font("medium", 13))

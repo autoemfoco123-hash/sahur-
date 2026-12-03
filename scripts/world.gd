@@ -17,6 +17,8 @@ const MAX_CORPSES = 6
 const Avatar = preload("res://scripts/avatar.gd")
 const TouchControls = preload("res://scripts/touch_controls.gd")
 const Ending = preload("res://scripts/ending.gd")
+const Skins = preload("res://scripts/skins.gd")
+const Items = preload("res://scripts/items.gd")
 
 var rng = RandomNumberGenerator.new()
 var nav
@@ -85,6 +87,9 @@ var round_over = false
 var corpses = []
 var _my_corpse = null
 var _death_tw            # the death sequence (cut short when you are sent back in)
+var items                 # items.gd: what you brought into the run (flare, cell, decoy...)
+var _torch_look = ""      # the torch lens the shaders were last given
+var _tape = 1.0           # the tape lens's flicker
 var env_sector = -1       # whose light and haze you see (the view sector, or the bright one through a door)
 var _env_override = false # a level took over the look (the tear in sector 2)
 
@@ -101,6 +106,11 @@ func _setup() -> void:
 		rng.seed = Game.forced_seed
 		seed(Game.forced_seed)
 	Net.world = self
+	if not Net.active() and not headless and not Wallet.run_active:
+		Wallet.start_run()          # offline (tests): a run of its own
+	items = Items.new()
+	items.world = self
+	add_child(items)
 	Audio.silence_all(false)
 	Audio.set_silence(false)
 	var we = WorldEnvironment.new()
@@ -177,6 +187,10 @@ func _setup() -> void:
 	_spawn_players()
 	if player:
 		player.connect("shouted", self, "_local_shout")
+	if Net.active() and not headless:
+		Net.connect("chat", self, "_on_chat_line")
+	if hud:
+		hud.set_items(items)
 	_apply_quality()
 	Game.connect("settings_changed", self, "_apply_quality")
 	level.start_wave()
@@ -218,7 +232,7 @@ func _spawn_players() -> void:
 		else:
 			var a = Avatar.new()
 			add_child(a)
-			a.setup(pid, Net.pname(pid), Net.pcolor(pid), headless)
+			a.setup(pid, Net.pname(pid), Net.pcolor(pid), headless, Net.pskin(pid))
 			a.place(at, yaw)
 			avatars[pid] = a
 
@@ -289,7 +303,10 @@ func photo_scored(pid: int, id: String, score: int, inst: int) -> void:
 			best[k] = score
 			if enemies[inst].is_threat():
 				gain = int(round(gain * 1.5))
-			award(pid, gain, "photo")
+			if items and items.lucky(pid):
+				award(pid, gain * 2, "photo · lucky key x2")
+			else:
+				award(pid, gain, "photo")
 	var lv = level_of(pid)
 	if lv and lv.has_method("on_request"):
 		lv.on_request(pid, "photo", [id, score, inst])
@@ -333,6 +350,17 @@ func set_dust(amount: int, lit := false) -> void:
 	var q = int(clamp(int(Game.settings.gfx), 0, 2))
 	p.emitting = q >= 1
 	p.visible = q >= 1
+
+
+## A chat line ("name: text"): that operative's dummy jaw goes.
+func _on_chat_line(t: String) -> void:
+	var at = t.find(": ")
+	if at <= 0:
+		return
+	var who = t.substr(0, at)
+	for pid in avatars:
+		if is_instance_valid(avatars[pid]) and Net.pname(pid) == who:
+			avatars[pid].talk(clamp(t.length() * 0.06, 0.6, 2.5))
 
 
 func _local_shout() -> void:
@@ -482,8 +510,34 @@ func _feed_torch() -> void:
 	var lit = _dark_levels()
 	var eye = xf.xform(_torch_sway.EMIT)
 	var aim = xf.basis.xform(_torch_sway.dir_local()).normalized()
+	# your lens (the shop's torches), and a spare cell's boost for this sector
+	var tid = Wallet.torch if not my_out else "default"
+	var tcol = Wallet.torch_color(tid)
+	if tid != _torch_look:
+		_torch_look = tid
+		var g = Skins.gobo_tex(tid)
+		for l2 in levels:
+			if l2.dark:
+				l2.torch_param("torch0c", Vector3(tcol.r, tcol.g, tcol.b))
+				l2.torch_param("gobo0_on", 1.0 if g else 0.0)
+				if g:
+					l2.torch_param("gobo0", g)
+		if _torch_light:
+			_torch_light.light_color = Color(0.92, 1.0, 0.94) * Color(min(tcol.r, 1.0), min(tcol.g, 1.0), min(tcol.b, 1.0))
+	var strength = k
+	var half = LevelBase.TORCH_HALF
+	if tid == "tape":
+		# a worn tape: it breathes, and now and then it drops out
+		_tape = lerp(_tape, rand_range(0.72, 1.05) if randf() > 0.03 else 0.25, clamp(dt * 14.0, 0.0, 1.0))
+		strength *= _tape
+	if items and items.cell_sector == my_sector and not my_out:
+		strength *= 1.45
+		half *= 1.35
+	if _torch_light:
+		_torch_light.spot_angle = half + 3.0
+		_torch_light.light_energy *= strength / max(k, 0.001)
 	for lv in lit:
-		lv.set_torch(0, eye, aim, k)
+		lv.set_torch(0, eye, aim, strength, half)
 	var best = null
 	var bd = 35.0
 	var me = Net.my_id()
@@ -614,7 +668,7 @@ func _body_flies(pid: int, mine: bool, at: Vector3, yaw: float, color: Color, pu
 	if not mine and avatars.has(pid) and is_instance_valid(avatars[pid]):
 		avatars[pid].visible = false
 	var r = Ragdoll.new()
-	r.build(self, color, at, yaw, push)
+	r.build(self, color, at, yaw, push, Net.pskin(pid))
 	corpses.append(r)
 	while corpses.size() > MAX_CORPSES:
 		var old = corpses.pop_front()
@@ -741,10 +795,13 @@ func net_event(type: String, args: Array) -> void:
 		"points":
 			if args[0] == me and hud:
 				hud.set_points(int(args[1]), int(args[2]), str(args[3]))
+		"item":
+			if items:
+				items.on_item(int(args[0]), str(args[1]), args[2], int(args[3]))
 		"revived":
 			var pid: int = args[0]
 			if pid == me and player:
-				revive_local(args[1])
+				revive_local(args[1], args.size() > 2 and args[2] == "wind")
 			else:
 				if avatars.has(pid):
 					avatars[pid].visible = true
@@ -885,6 +942,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_paused(not paused)
 		get_tree().set_input_as_handled()
 		return
+	if items and not paused and not my_out and not dying and (event.is_action_pressed("item1") or event.is_action_pressed("item2")):
+		if chat == null or not chat.is_open():
+			items.use_slot(0 if event.is_action_pressed("item1") else 1)
+			get_tree().set_input_as_handled()
+			return
 	if my_out and not paused and (((event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed) or event.is_action_pressed("jump")):
 		_next_spectate()
 		return
@@ -995,6 +1057,7 @@ func drop_into(s: int) -> void:
 		return
 	my_sector = s
 	Game.reached(s)
+	Wallet.sector_reached(s)
 	for lv in levels:
 		if lv.has_method("left_void"):
 			lv.left_void()
@@ -1026,6 +1089,7 @@ func drop_into(s: int) -> void:
 func _arrive(s: int) -> void:
 	my_sector = s
 	Game.reached(s)
+	Wallet.sector_reached(s)
 	if Net.active():
 		Net.request("advance", [s - 1])
 	elif not levels[s].wave_started:
@@ -1240,9 +1304,11 @@ func _set_tint(t: Vector3) -> void:
 
 # ------------------------------------------------------------------ back from the dead (waves)
 ## A new wave started: hush sends the dead back in, at the start of that sector.
-func revive_local(s: int) -> void:
+func revive_local(s: int, wind := false) -> void:
 	if player == null or s < 0 or s >= levels.size():
 		return
+	if wind:
+		set_meta("wind", true)
 	if dying:
 		_pending_revive = s      # after the scream is over
 		return
@@ -1284,7 +1350,12 @@ func revive_local(s: int) -> void:
 	if lv.revive_wakes:
 		player.wake_up()
 	var info: Dictionary = Game.INFO.get(Game.LEVELS[s], {})
-	hud.subtitle("hush pulled you back in.   %s · %s." % [info.get("title", ""), info.get("name", "")], 4.5)
+	if has_meta("wind"):
+		remove_meta("wind")
+		hud.subtitle("second wind.   you got back up.", 4.5)
+	else:
+		hud.subtitle("hush pulled you back in.   %s · %s." % [info.get("title", ""), info.get("name", "")], 4.5)
+	hud.set_items(items)
 	Audio.play("nv_on", -4.0)
 
 
@@ -1421,7 +1492,10 @@ func kill(_id: String, msg: String) -> void:
 ## Offline, after a death: the sector may send you back in (the boss fight), else start again.
 func _offline_over() -> void:
 	var lv = levels[my_sector] if my_sector >= 0 and my_sector < levels.size() else null
-	if lv and lv.has_method("offline_retry") and lv.offline_retry():
+	var wind = Wallet.use_item("wind")
+	if wind or (lv and lv.has_method("offline_retry") and lv.offline_retry()):
+		if wind:
+			set_meta("wind", true)
 		if _death_tw and _death_tw.is_valid():
 			_death_tw.kill()
 		dying = false
@@ -1542,6 +1616,10 @@ func _death_hint(msg: String) -> void:
 			var p = Net.players[pid]
 			standing = standing or (pid != Net.my_id() and p.alive and not p.escaped)
 		more = "the others are still inside.   hush sends you back in at the door soon." if standing else "hush is bringing you back to the door."
+		if Net.players.has(Net.my_id()) and float(Net.players[Net.my_id()].get("wind_t", -1.0)) > 0.0:
+			more = "second wind.   you are getting back up."
+	elif Wallet.has_item("wind"):
+		more = "second wind.   click: you get back up."
 	hud.death_small.text = (msg + "\n\n\n" + more).to_lower()
 
 
@@ -1592,6 +1670,7 @@ func complete() -> void:
 		return
 	completing = true
 	Game.clear_checkpoint()          # the run is over: nothing left to pick up
+	Wallet.run_finished()
 	player.controls = false
 	Audio.play("ding", -2.0)
 	Audio.play("transition", -2.0)

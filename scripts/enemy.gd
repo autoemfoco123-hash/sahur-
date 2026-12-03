@@ -113,6 +113,30 @@ func think(_delta: float) -> void:
 	pass
 
 
+## A decoy tape plays a shout at pos: brainrots that can hear go and look (for secs).
+var lure_pos = Vector3.INF
+var lure_t = 0.0
+
+
+func lure(pos: Vector3, secs: float) -> void:
+	if can_lure():
+		lure_pos = pos
+		lure_t = secs
+		_lured()
+
+
+func can_lure() -> bool:
+	return false
+
+
+func _lured() -> void:
+	pass
+
+
+func lure_speed() -> float:
+	return 3.6
+
+
 func _animate(_delta: float, _spd: float) -> void:
 	pass
 
@@ -136,6 +160,10 @@ func _physics_process(delta: float) -> void:
 	want = Vector3.ZERO
 	if not world.dying and not frozen and kill_t < 0.0:
 		think(delta)
+		if lure_t > 0.0:
+			lure_t -= delta
+			if move_to(lure_pos, lure_speed(), delta):
+				want = Vector3.ZERO
 	var hv = Vector3(velocity.x, 0, velocity.z).linear_interpolate(want, clamp(delta * 10.0, 0.0, 1.0))
 	velocity.x = hv.x
 	velocity.z = hv.z

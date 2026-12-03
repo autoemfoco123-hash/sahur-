@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # The Google Play version: an Android App Bundle (.aab) from Godot 3.6's gradle "custom build",
 # targeting Android 16 (API 36, what Play requires of new apps and updates since 31 Aug 2026).
+# It is the only build with ads: rewarded ads (AdMob), watched from the main menu for coins.
+# The plugin (tools/play/ads) goes into the gradle build here, with its AdMob dependencies and the
+# AdMob app id from scripts/ads_config.gd.
 # Godot 3.6.2's build template targets API 35, so this raises compileSdk/targetSdk to 36.
 # The bundle is signed with the UPLOAD key; Google signs what players get (Play App Signing).
 #
@@ -17,8 +20,8 @@ set -euo pipefail
 G="$(realpath "$1")"
 SDK="$(realpath "$2")"
 K="$(realpath "$3")"
-CODE="${4:-46}"
-NAME="${5:-4.5.1}"
+CODE="${4:-47}"
+NAME="${5:-4.6}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$(realpath -m "${6:-$ROOT/build/play}")"
 PKG="${PKG:-com.epikdata.sahur}"   # the Play Store package name: permanent once uploaded
@@ -45,6 +48,24 @@ printf '\nandroid.suppressUnsupportedCompileSdk=36\n' >>"$W/android/build/gradle
 sed -i 's/android:isGame="true"/android:isGame="true" android:appCategory="game"/' "$W/android/build/AndroidManifest.xml"
 grep -q 'android:appCategory="game"' "$W/android/build/AndroidManifest.xml" || { echo "could not mark the app as a game"; exit 1; }
 grep -E 'compileSdk|targetSdk|buildTools' "$W/android/build/config.gradle" | head -3
+
+# rewarded ads: the plugin's source, AdMob + Google's consent sdk, the app id and the plugin's entry
+APP_ID="$(grep -oE 'APP_ID := "[^"]+"' "$ROOT/scripts/ads_config.gd" | cut -d'"' -f2)"
+test -n "$APP_ID" || { echo "no APP_ID in scripts/ads_config.gd"; exit 1; }
+cp -r "$ROOT/tools/play/ads/com" "$W/android/build/src/"
+sed -i "/\/\/CHUNK_DEPENDENCIES_END/a\\    implementation 'com.google.android.gms:play-services-ads:23.6.0'\n    implementation 'com.google.android.ump:user-messaging-platform:3.1.0'" "$W/android/build/build.gradle"
+python3 - "$W/android/build/AndroidManifest.xml" "$APP_ID" <<'PY'
+import sys
+p, app = sys.argv[1:]
+s = open(p).read()
+meta = ('        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="%s"/>\n'
+        '        <meta-data android:name="org.godotengine.plugin.v1.SahurAds" android:value="com.epikdata.sahurads.SahurAds"/>\n\n' % app)
+k = '<!-- Custom application XML added by add-ons. -->'
+assert k in s
+open(p, 'w').write(s.replace(k, meta + k))
+PY
+grep -q 'play-services-ads' "$W/android/build/build.gradle" || { echo "could not add the ads sdk"; exit 1; }
+echo "ads: app $APP_ID"
 
 # the Play preset: the Android preset, as a signed gradle AAB with the upload key
 n=$(grep -c '^\[preset\.[0-9]*\]' "$W/export_presets.cfg")

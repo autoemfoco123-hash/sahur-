@@ -599,3 +599,18 @@ func is_threat() -> bool:
 func check_catch() -> void:
 	if state != S.PASSIVE and state != S.GONE and state != S.STILL:
 		.check_catch()
+
+
+# ------------------------------------------------------------------ decoy tape (items.gd)
+## A decoy tape plays a shout: unless he is frozen, gone or rushing, he goes to look.
+func can_lure() -> bool:
+	return state in [S.WANDER, S.CHASE, S.HUNT, S.PASSIVE]
+
+
+func _lured() -> void:
+	if state == S.CHASE or state == S.HUNT:
+		set_state(S.WANDER)
+
+
+func lure_speed() -> float:
+	return 4.6

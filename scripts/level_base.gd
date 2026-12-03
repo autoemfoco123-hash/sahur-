@@ -55,6 +55,7 @@ var torch_world = false     # built from ordinary lit materials: the torch's rea
 var torch_gain = 1.0        # how hard that real light hits (brainrots, operatives, torch_world)
 var torch_mats = []         # shader materials (besides a baked office's) that draw the torch circles
 var _torch = [Plane(0, 0, 0, 0), Plane(0, 0, 1, 1), Plane(0, 0, 0, 0), Plane(0, 0, 1, 1)]
+var _tparams = {}           # the rest of what the torch shaders take: torch0c, gobo0, gobo0_on, flare
 
 
 func build() -> void:
@@ -78,6 +79,18 @@ func set_torch(i: int, eye: Vector3, dir: Vector3, strength: float, half_deg := 
 		m.set_shader_param("torch%dd" % i, d)
 
 
+## Your torch's colour and lens (torch0c, gobo0, gobo0_on) and the flare (flare).
+func torch_param(pname: String, value) -> void:
+	if _tparams.has(pname) and typeof(_tparams[pname]) == typeof(value) and _tparams[pname] == value:
+		return
+	_tparams[pname] = value
+	var b = get("bake")
+	if b:
+		b.torch_param(pname, value)
+	for m in torch_mats:
+		m.set_shader_param(pname, value)
+
+
 ## A material that draws the torches (and goes dark with the sector): registered, set up now.
 func torch_mat(m: ShaderMaterial) -> ShaderMaterial:
 	if not m in torch_mats:
@@ -86,6 +99,8 @@ func torch_mat(m: ShaderMaterial) -> ShaderMaterial:
 	for i in 2:
 		m.set_shader_param("torch%d" % i, _torch[i * 2])
 		m.set_shader_param("torch%dd" % i, _torch[i * 2 + 1])
+	for k in _tparams:
+		m.set_shader_param(k, _tparams[k])
 	return m
 
 
@@ -273,6 +288,8 @@ func apply_mission(a: Array) -> void:
 	m.progress = a[1]
 	m.done = was or a[2]
 	if m.done and not was:
+		if world.player:
+			Wallet.mission_done(index, int(a[0]))      # coins: every mission the team gets done
 		if authority() and a[3] >= 0:
 			world.award(a[3], MISSION_POINTS, "mission")
 		if here() and world.hud:

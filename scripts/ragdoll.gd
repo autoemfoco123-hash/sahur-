@@ -27,9 +27,9 @@ var _life = 0.0
 
 
 ## at: feet position, yaw: facing, push: velocity the hit gives the body (m/s).
-func build(world: Spatial, color: Color, at: Vector3, yaw: float, push: Vector3) -> void:
+func build(world: Spatial, color: Color, at: Vector3, yaw: float, push: Vector3, skin := "default") -> void:
 	world.add_child(self)
-	var model = OperativeModel.build(color)
+	var model = OperativeModel.build(color, skin)
 	add_child(model)
 	model.global_transform = Transform(Basis(Vector3.UP, yaw), at)
 	# a loose, falling pose to start from (not a mannequin standing straight)
