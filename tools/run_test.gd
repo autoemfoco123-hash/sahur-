@@ -156,7 +156,7 @@ func _idle(_d: float) -> bool:
 			net.state = net.PLAYING
 			root.get_node("Game").forced_seed = 1234
 		change_scene(scene)
-	if n > 150 and n % 100 == 0:
+	if n > 150 and (n % 100 == 0 or ("perf" in OS.get_cmdline_args() and n % 4 == 0)):
 		print("fps ", Engine.get_frames_per_second(), " gfx ", root.get_node("Game").settings.gfx,
 			" proc_ms ", stepify(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.1),
 			" phys_ms ", stepify(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.1),
@@ -325,6 +325,8 @@ func _event(act: String) -> void:
 		f.y = 0
 		f = f.normalized()
 		for e in w.get_tree().get_nodes_in_group("hostile"):
+			if e.sector != w.my_sector:
+				continue
 			e.frozen = true
 			e.global_transform.origin = pl.global_transform.origin + f * float(act.substr(5))
 			e.look_at(pl.global_transform.origin, Vector3.UP)
@@ -406,6 +408,53 @@ func _event(act: String) -> void:
 		w.set_paused(false)
 	elif act == "complete":
 		w.complete()
+	elif act == "census":
+		# which visible meshes cost the most vertices (by owner: the child of World)
+		var tally = {}
+		var st = [w]
+		while not st.empty():
+			var nd = st.pop_back()
+			if nd is Spatial and not nd.is_visible_in_tree():
+				continue
+			if nd is MeshInstance and nd.mesh:
+				var c = 0
+				if nd.mesh is ArrayMesh:
+					for i in nd.mesh.get_surface_count():
+						c += nd.mesh.surface_get_array_len(i)
+				else:
+					c = nd.mesh.get_faces().size()
+				var top = nd
+				while top.get_parent() != w and top.get_parent() != null:
+					top = top.get_parent()
+				var k = top.name + ":" + nd.name
+				tally[k] = tally.get(k, 0) + c
+			st += nd.get_children()
+		var arr = []
+		for k in tally:
+			arr.append("%09d %s" % [tally[k], k])
+		arr.sort()
+		arr.invert()
+		for i in min(12, arr.size()):
+			print("census ", arr[i])
+	elif act == "tunggo":
+		for e in w.get_tree().get_nodes_in_group("hostile"):
+			e.frozen = false
+	elif act == "rush":
+		var t = w.levels[w.my_sector].tung
+		t.frozen = false
+		t.start_rush(1, false)
+	elif act == "shout":
+		w._local_shout()
+	elif act == "behind":
+		var t = w.levels[w.my_sector].tung
+		t.frozen = false
+		t._behind_id = 1
+		t.vanish(0.8, "behind")
+	elif act.begins_with("turn"):
+		# turn<deg>: turn the camera that far (yaw)
+		var pl = w.player
+		var f = -pl.cam.global_transform.basis.z
+		pl.set_look(atan2(-f.x, -f.z) + deg2rad(float(act.substr(4))), 0.0)
 	elif act == "freeze":
 		for e in w.get_tree().get_nodes_in_group("hostile"):
 			e.frozen = true
@@ -416,6 +465,8 @@ func _event(act: String) -> void:
 		f.y = 0
 		f = f.normalized()
 		for e in w.get_tree().get_nodes_in_group("hostile"):
+			if e.sector != w.my_sector:
+				continue
 			e.frozen = true
 			e.global_transform.origin = pl.global_transform.origin + f * 3.2
 			e.look_at(pl.global_transform.origin, Vector3.UP)

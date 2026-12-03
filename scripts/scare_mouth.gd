@@ -5,7 +5,7 @@ extends MeshInstance
 ## never cut into it. Lives under the model's "body" node: vertices are in body space.
 
 const TM = preload("res://scripts/tung_model.gd")
-const W = 0.205         # half width along the face (a bit past the carved corners)
+const W = 0.25          # half width along the face (a bit past the grin's corners)
 const UP = 0.04         # how far the upper lip lifts (stays under the nose)
 const DOWN = 0.19       # how far the jaw drops
 const N = 32            # columns across

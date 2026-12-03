@@ -24,6 +24,8 @@ var lamps = []            # Vector2 xz of every baked lamp
 var _off = {}             # lamp key -> Vector2 xz, lamps currently off
 var _frames = 0
 var _actor = Plane(0, 0, 0, 0)
+var dark = false          # every lamp dead for good: only the goggles' torches light it
+var _torch = [Plane(0, 0, 0, 0), Plane(0, 0, 1, 1), Plane(0, 0, 0, 0), Plane(0, 0, 1, 1)]
 var _dirty = false
 var black = false
 
@@ -189,6 +191,25 @@ func set_actor(p: Vector2, intensity: float, radius := 2.6) -> void:
 		m.set_shader_param("actor", _actor)
 
 
+## The lamps are dead (and stay dead): black, and lit only by the torches.
+func set_dark(on: bool) -> void:
+	dark = on
+	_push()
+
+
+## Torch i (0: yours, 1: a teammate's): from the eye, along dir, a circle of half angle deg.
+func set_torch(i: int, eye: Vector3, dir: Vector3, strength: float, half_deg := 22.0) -> void:
+	var a = Plane(eye.x, eye.y, eye.z, strength)
+	var d = Plane(dir.x, dir.y, dir.z, cos(deg2rad(half_deg)))
+	if a == _torch[i * 2] and d == _torch[i * 2 + 1]:
+		return
+	_torch[i * 2] = a
+	_torch[i * 2 + 1] = d
+	for m in mats:
+		m.set_shader_param("torch%d" % i, a)
+		m.set_shader_param("torch%dd" % i, d)
+
+
 func _push() -> void:
 	for m in mats:
 		_push_one(m)
@@ -196,7 +217,7 @@ func _push() -> void:
 
 func _push_one(m: ShaderMaterial) -> void:
 	var offs = _off.values()
-	black = offs.size() > 4
+	black = offs.size() > 4 or dark
 	for i in 4:
 		var v = Plane(0, 0, 0, 0)
 		if not black and i < offs.size():
@@ -204,3 +225,7 @@ func _push_one(m: ShaderMaterial) -> void:
 		m.set_shader_param("off%d" % i, v)
 	m.set_shader_param("blackout", 1.0 if black else 0.0)
 	m.set_shader_param("actor", _actor)
+	m.set_shader_param("dark", 1.0 if dark else 0.0)
+	for i in 2:
+		m.set_shader_param("torch%d" % i, _torch[i * 2])
+		m.set_shader_param("torch%dd" % i, _torch[i * 2 + 1])

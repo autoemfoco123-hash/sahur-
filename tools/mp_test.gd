@@ -210,6 +210,37 @@ func _event(act: String) -> void:
 		print("[", pname, "] j4 stage=", lv.stage, " where=", lv._where, " missions=[", ms.join(" "), "] crew=[", cs.join(" "), "] pos=", (w.player.global_transform.origin - lv._deck(Vector2.ZERO)).round(), " alive=", _alive(_net()))
 	elif act == "shout":
 		w.player.emit_signal("shouted")
+	elif act.begins_with("chat:"):
+		# open the in-game chat and type (sent by "chatsend")
+		w.chat.open_chat()
+		w.chat.field.text = act.substr(5).replace("_", " ")
+	elif act == "chatsend":
+		w.chat._on_enter(w.chat.field.text)
+	elif act in ["tungnear", "rushother", "behindother", "tungstate"]:
+		# server only: Tung and the first other operative in sector 0
+		var lv = w.levels[0]
+		var other = -1
+		for pid in net.players:
+			if pid != net.my_id():
+				other = pid
+		var t = w.target_by_id(other, 0)
+		if act == "tungstate" or t == null:
+			print("[", pname, "] tung state ", lv.tung.state, " at ", lv.tung.global_transform.origin.round(), " other ", other, " ", t != null)
+			return
+		if act == "tungnear":
+			var f = Vector3(t.fwd.x, 0, t.fwd.z).normalized()
+			for d in [12.0, 10.0, 14.0, 9.0, 11.0]:
+				var p = t.pos + f * d
+				if lv.nav.is_open(p):
+					lv.tung.jump_to(Vector3(p.x, lv.tung.global_transform.origin.y, p.z))
+					lv.tung.set_state(lv.TungAI.S.WANDER)
+					lv.tung.rush_cd = 99.0
+					break
+		elif act == "rushother":
+			lv.tung.start_rush(other, false)
+		else:
+			lv.tung._behind_id = other
+			lv.tung.vanish(0.8, "behind")
 	elif act == "walk":
 		walk_t = 40
 	elif act == "die":

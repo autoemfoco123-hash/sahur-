@@ -45,6 +45,9 @@ func _ready() -> void:
 	var bp = _add_button("ii", "", 26.0, Color(1, 1, 1, 0.22), Color(1, 1, 1, 0.9))
 	bp.connect("pressed", self, "_on_pause")
 	_add_button("photo", "photo", 40.0, Color(1.0, 0.78, 0.25, 0.75), Color(0.1, 0.08, 0.02))
+	if Net.active():
+		var bt = _add_button("chat", "", 26.0, Color(1, 1, 1, 0.22), Color(1, 1, 1, 0.9))
+		bt.connect("pressed", self, "_on_chat")
 	get_viewport().connect("size_changed", self, "_relayout")
 	_relayout()
 
@@ -55,6 +58,11 @@ func _on_crouch() -> void:
 		Input.action_press("crouch")
 	else:
 		Input.action_release("crouch")
+
+
+func _on_chat() -> void:
+	if world and world.chat:
+		world.chat.open_chat()
 
 
 func _on_pause() -> void:
@@ -72,7 +80,7 @@ func _relayout() -> void:
 	_stick_origin = _stick_center()
 	_place_stick()
 	var vp = get_viewport().get_visible_rect().size
-	var spots = [Vector2(vp.x - 130, vp.y - 110), Vector2(vp.x - 115, vp.y - 285), Vector2(vp.x - 90, 150), Vector2(vp.x - 260, vp.y - 150)]
+	var spots = [Vector2(vp.x - 130, vp.y - 110), Vector2(vp.x - 115, vp.y - 285), Vector2(vp.x - 90, 150), Vector2(vp.x - 260, vp.y - 150), Vector2(vp.x - 90, 222)]
 	for i in _buttons.size():
 		var b = _buttons[i]
 		var r: float = b.get_meta("r")
@@ -223,6 +231,8 @@ func _drop_stick() -> void:
 
 func _he_is_calling() -> bool:
 	var l = world.level
+	if l != null and l.has_method("answer_wanted"):
+		return l.answer_wanted()
 	return l != null and "calling" in l and l.calling and not l.answered
 
 
@@ -273,6 +283,7 @@ func _process(_d: float) -> void:
 	if not show and (_stick_id != -1 or _stick_vec != Vector2.ZERO):
 		_drop_stick()
 	_btn_e.visible = world.hud.prompt_box.visible
+	var typing = world.chat != null and world.chat.is_open()
 	for b in _buttons:
 		if b != _btn_e:
-			b.visible = not world.dying and not world.my_out
+			b.visible = not world.dying and not world.my_out and not typing

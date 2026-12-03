@@ -20,6 +20,11 @@ uniform vec4 off1;
 uniform vec4 off2;
 uniform vec4 off3;
 uniform float blackout = 0.0;
+uniform float dark = 0.0;                 // the lamps are long dead: only the goggles' torch lights it
+uniform vec4 torch0;                      // a goggle torch: eye x, y, z, strength
+uniform vec4 torch0d;                     // its direction xyz, cos of the half angle
+uniform vec4 torch1;                      // a teammate's torch
+uniform vec4 torch1d;
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -33,6 +38,25 @@ float lamp(vec4 o, vec2 p) {
 	vec2 d = p - o.xy;
 	float h2 = 7.5625;
 	return o.z * pow(h2 / (dot(d, d) + h2), 1.5);
+}
+
+// the goggles' IR torch: a hard-ish circle where you look, a little spill right around you
+float torch_e(vec4 tp, vec4 td, vec3 p, vec3 n) {
+	if (tp.w <= 0.0) {
+		return 0.0;
+	}
+	vec3 L = p - tp.xyz;
+	float d = max(length(L), 0.001);
+	vec3 ld = L / d;
+	float c = dot(ld, td.xyz);
+	// a hot middle that falls off to a soft rim, like a real lamp behind a lens
+	float x = clamp((c - td.w) / (1.0 - td.w), 0.0, 1.0);
+	float cone = smoothstep(0.0, 0.22, x) * (0.45 + 0.55 * x * x);
+	float rim = smoothstep(td.w - 0.05, td.w, c) * 0.06;
+	float near = 0.1 * (1.0 - smoothstep(0.6, 3.2, d));
+	float fall = 1.0 / (1.0 + d * d * 0.11);
+	float lam = max(dot(n, -ld), 0.0);
+	return tp.w * ((cone + rim) * fall + near) * (0.25 + 0.75 * lam);
 }
 
 void fragment() {
@@ -53,7 +77,12 @@ void fragment() {
 	float E = dir * prof + bounce * 0.5;
 	E *= mix(0.72, 1.0, smoothstep(0.0, 0.3, wall_h - y));
 	E *= 1.0 - 0.45 * smoothstep(0.52, 0.85, occ);
-	E = (E + ambient) * (1.0 - blackout * 0.94);
+	E = (E + ambient) * (1.0 - blackout * 0.94) * (1.0 - dark * 0.9);
+	if (dark > 0.0) {
+		// soft knee: a wall right in front of you is bright, never a white disc
+		float te = (torch_e(torch0, torch0d, wpos, wnrm) + torch_e(torch1, torch1d, wpos, wnrm)) * 1.35;
+		E += te / (1.0 + te * 0.9) * 1.25 * dark;
+	}
 	ALBEDO = ink.rgb * E * light_tint * exposure * photo_gain;
 	ALPHA = a;
 }

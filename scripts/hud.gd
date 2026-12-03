@@ -53,6 +53,14 @@ var boss_root: VBoxContainer   # a boss's name, health and state (sector 3.5)
 var boss_name: Label
 var boss_bar: ProgressBar
 var boss_state: Label
+var rush_root: Control          # "ANSWER HIM": he is running at you
+var _rush_big: Label
+var _rush_ghost: Label
+var _rush_top: Label
+var _rush_hint: Label
+var _rush_frame: Panel
+var _rush_on = false
+var _rush_t = 0.0
 
 
 ## Gyroscope / attitude indicator drawn inside the goggles.
@@ -273,6 +281,37 @@ func _ready() -> void:
 	title_big = UI.label("", 50, UI.WHITE, "thin", Label.ALIGN_CENTER)
 	_center_h(title_big, 0.43)
 	root.add_child(title_big)
+
+	# he is running at you: the message, like a broadcast that breaks in
+	rush_root = Control.new()
+	UI.full_rect(rush_root)
+	rush_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rush_root.visible = false
+	root.add_child(rush_root)
+	_rush_frame = Panel.new()
+	UI.full_rect(_rush_frame)
+	_rush_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rfs = StyleBoxFlat.new()
+	rfs.bg_color = Color(0.5, 0.0, 0.0, 0.12)
+	rfs.border_color = Color(0.9, 0.05, 0.03, 0.85)
+	rfs.set_border_width_all(10)
+	_rush_frame.add_stylebox_override("panel", rfs)
+	rush_root.add_child(_rush_frame)
+	_rush_top = UI.label("", 22, Color(1.0, 0.16, 0.1), "medium", Label.ALIGN_CENTER)
+	_rush_top.text = "BEHIND YOU"
+	_center_h(_rush_top, 0.36)
+	rush_root.add_child(_rush_top)
+	_rush_ghost = UI.label("", 76, Color(1.0, 0.0, 0.0, 0.7), "medium", Label.ALIGN_CENTER)
+	_rush_ghost.text = "ANSWER HIM"
+	_center_h(_rush_ghost, 0.41)
+	rush_root.add_child(_rush_ghost)
+	_rush_big = UI.label("", 76, UI.WHITE, "medium", Label.ALIGN_CENTER)
+	_rush_big.text = "ANSWER HIM"
+	_center_h(_rush_big, 0.41)
+	rush_root.add_child(_rush_big)
+	_rush_hint = UI.label("", 20, UI.WHITE, "medium", Label.ALIGN_CENTER)
+	_center_h(_rush_hint, 0.55)
+	rush_root.add_child(_rush_hint)
 
 	# crosshair
 	crosshair = Panel.new()
@@ -554,6 +593,16 @@ func _set_island(t: String, expanded: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	if _rush_on:
+		_rush_t += delta
+		var vs = get_viewport().get_visible_rect().size
+		var j = Vector2(rand_range(-1.0, 1.0), rand_range(-1.0, 1.0)) * vs.y * 0.006
+		_rush_big.rect_position.x = (vs.x - _rush_big.rect_size.x) * 0.5 + j.x
+		_rush_ghost.rect_position.x = _rush_big.rect_position.x + vs.y * 0.006 + rand_range(-2.0, 2.0)
+		_rush_big.visible = fmod(_rush_t, 0.14) < 0.11 or randf() < 0.3
+		_rush_ghost.visible = _rush_big.visible
+		_rush_frame.modulate.a = 0.55 + 0.45 * abs(sin(_rush_t * 14.0))
+		_rush_hint.modulate.a = 0.7 + 0.3 * abs(sin(_rush_t * 9.0))
 	if _island_t > 0.0:
 		_island_t -= delta
 		if _island_t <= 0.0:
@@ -794,6 +843,28 @@ func set_spectate(t: String) -> void:
 func objective(t: String) -> void:
 	_set_island(t, true)
 	_island_t = 8.0
+
+
+## He is running at you (behind: from behind). The way to answer, for this device.
+func rush_warn(on: bool, behind := false) -> void:
+	if on == _rush_on and (not on or _rush_top.visible == behind):
+		return
+	_rush_on = on
+	_rush_t = 0.0
+	rush_root.visible = on
+	_rush_top.visible = behind
+	_rush_hint.text = shout_hint()
+	if not on:
+		_rush_big.rect_position.x = 0.0
+
+
+## How to shout "sahur" here: a tap on a phone, Y on a controller, Q on a keyboard.
+func shout_hint() -> String:
+	if load("res://scripts/touch_controls.gd").wanted():
+		return "TAP THE SCREEN  ·  SHOUT SAHUR"
+	if Input.get_connected_joypads().size() > 0:
+		return "PRESS  Y  ·  SHOUT SAHUR"
+	return "PRESS  Q  ·  SHOUT SAHUR"
 
 
 func subtitle(t: String, dur := 3.0) -> void:

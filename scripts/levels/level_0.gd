@@ -32,14 +32,22 @@ var _tape_nodes = {}
 var _tape_taken = {}
 var _tape_t = 0.0
 var streak = 0            # calls answered in a row
+var dark = true           # the lamps here died long ago: only the goggles' torch sees anything
+var rush_pid = -1         # who he is running at (every machine, from the "rush" event)
+var rush_behind = false
+var _tear = 0.0           # how torn the tape is here (this machine)
+var _tear_kick = 0.0
 var open_ratio = 0.5      # share of maze walls knocked out (open-plan office)
 var pillar_ratio = 0.45   # free-standing pillars at empty corners
 
 
 func build() -> void:
+	if "lit" in OS.get_cmdline_args():
+		dark = false
 	env({
-		"ambient": Color(0.92, 0.88, 0.62), "ambient_energy": 0.62 if Mats.potato() else 0.42,
-		"fog_color": Color(0.62, 0.6, 0.42), "fog_begin": 6.0 if Mats.potato() else 8.0, "fog_end": 34.0 if Mats.potato() else 60.0, "fog_curve": 1.4 if Mats.potato() else 1.7,
+		"ambient": Color(0.92, 0.88, 0.62) if not dark else Color(0.5, 0.6, 0.55),
+		"ambient_energy": (0.62 if Mats.potato() else 0.42) if not dark else 0.025,
+		"fog_color": Color(0.62, 0.6, 0.42) if not dark else Color(0.0, 0.0, 0.0), "fog_begin": 6.0 if Mats.potato() else 8.0, "fog_end": 34.0 if Mats.potato() else 60.0, "fog_curve": 1.4 if Mats.potato() else 1.7,
 		"tint": Vector3(1.03, 1.0, 0.86), "contrast": 1.05, "saturation": 1.0,
 	})
 	boot_goggles = true
@@ -76,6 +84,7 @@ func build() -> void:
 		spawn_player(_cell(start) + Vector3(0, 0.2, 0), -PI * 0.75)
 		_arrival(start)
 		tung = enemy(TungAI, "tung", _tung_spawn(dist, far, _cell(start)) + Vector3(0, 0.1, 0))
+		tung.lvl = self
 		return
 	# Bake the light once (GPU, 2D soft shadows + bounce + occlusion), then build the meshes
 	bake = LightBake.new()
@@ -89,8 +98,10 @@ func build() -> void:
 	lxz.append(Vector2(origin.x + size.x - 1.0, exit_z))     # a lamp right in front of the door
 	bake.build(Rect2(o2() + Vector2(-1.6, -1.6), size + Vector2(3.2, 3.2)), lxz, walls2d)
 	om.commit(geo, bake.office_mats(H, world.env))
-	for lp in lamp_pos:
-		lights.append(Geo.lamp_light(world, lp, bake, rng.randf_range(1.5, 1.9)))
+	bake.set_dark(dark)
+	if not dark:
+		for lp in lamp_pos:
+			lights.append(Geo.lamp_light(world, lp, bake, rng.randf_range(1.5, 1.9)))
 	# Player
 	var sp = _cell(start)
 	spawn_player(sp + Vector3(0, 0.2, 0), -PI * 0.75)
@@ -98,11 +109,14 @@ func build() -> void:
 	note(sp + Vector3(0.7, 0.0, -0.7), "hush · descent briefing · operative 03\n\nyou are below the feed now. this is the rot.\nthe nv-7 goggles are bolted to your skull. they do not come off.\nnaked eyes don't work down here. we tried.\n\nsector 0 is held by subject 'tung'. he calls three times.\nanswer him: shout sahur (q) before the third call ends.\nstay quiet, and he comes looking for the quiet one.\n\nwe do not speak of it. we watch it.")
 	var pts = scatter_points(6, sp, 14.0, 0.0)
 	if pts.size() > 0:
-		note(pts[0], "do not shout when he isn't calling.\nhe hates being called for nothing.\ni learned that the hard way.\n\nall the lights are on. all of them. all the time.\nthe carpet is wet and nobody knows why.\n\n- operative 02")
+		note(pts[0], "do not shout when he isn't calling.\nhe hates being called for nothing.\ni learned that the hard way.\n\nthe lights went out years ago. all of them.\nthe goggles see a circle. stay in the circle.\nthe carpet is wet and nobody knows why.\n\n- operative 02")
 	if pts.size() > 1:
 		note(pts[1], "hush · incident log · operative 01\n\noperative 01 pried his goggles off at 03:00:41.\nthe feed shows him standing still for six hours.\nsmiling.\n\nthe goggles kept recording on the floor.\nthe last frame is a wooden face.\n\n(operative 01 was not recovered)")
 	# Tung
 	tung = enemy(TungAI, "tung", _tung_spawn(dist, far, sp) + Vector3(0, 0.1, 0))
+	tung.lvl = self
+	tung.dark = dark
+	tung._show(true)
 	for i in tapes.size():
 		_tape_visual(i)
 	# hush chalk on the carpet: arrows to the exit
@@ -129,7 +143,7 @@ func enter(boot: bool) -> void:
 	if player():
 		player().step_sound = "step_grass"
 		player().step_volume = -16.0
-		world.set_dust(500)
+		world.set_dust(500 if not dark else 0)     # (motes would shine like stars in the dark)
 	if boot:
 		boot_goggles_now()
 
@@ -247,6 +261,7 @@ func _take_tape(i: int) -> void:
 
 ## The tapes blink and beep quietly: you can hunt for them by ear.
 func _process(delta: float) -> void:
+	_tung_fx(delta)
 	if _tape_nodes.empty() or not here():
 		return
 	_tape_t -= delta
@@ -263,6 +278,46 @@ func _process(delta: float) -> void:
 			led.visible = not led.visible
 		if n.global_transform.origin.distance_to(pp) < 16.0:
 			Audio.play_at("tick", n.global_transform.origin + Vector3(0, 0.1, 0), world, -4.0, 1.7, 16.0)
+
+
+## This machine: the message when he runs at you, and the tape tearing the closer he is.
+func _tung_fx(delta: float) -> void:
+	if tung == null or not is_instance_valid(tung) or world.hud == null:
+		return
+	if not here():
+		if _tear > 0.0:
+			_tear = 0.0
+			TungModel.set_tear(0.0)
+			if world.post:
+				world.post.set_shader_param("vhs", 0.0)
+		world.hud.rush_warn(false)
+		return
+	var rushing = tung.state == TungAI.S.RUSH
+	var mine = rushing and (rush_pid == Net.my_id() or not Net.active())
+	world.hud.rush_warn(mine and not world.dying and not world.my_out, rush_behind)
+	if world.dying:
+		return              # the jumpscare has the tape now
+	var want = 0.0
+	if tung.model and tung.model.visible and world.player and not world.my_out:
+		var d = tung._local_dist()
+		want = clamp(1.0 - (d - 3.0) / 14.0, 0.0, 1.0) * 0.35
+		if rushing:
+			want = max(want, 0.55 if mine else 0.3)
+		elif tung.is_threat():
+			want = max(want, 0.15)
+	_tear_kick = max(0.0, _tear_kick - delta * 2.2)
+	want = max(want, _tear_kick)
+	_tear = move_toward(_tear, want, delta * (4.0 if want > _tear else 0.8))
+	TungModel.set_tear(_tear)
+	if world.post and not world.dying:
+		world.post.set_shader_param("vhs", _tear * 0.9)
+
+
+## Shout now? (the call, or him running at you): a tap on the screen means "sahur".
+func answer_wanted() -> bool:
+	if calling and not answered:
+		return true
+	return tung != null and is_instance_valid(tung) and tung.state == TungAI.S.RUSH
 
 
 ## Tung starts halfway down the maze, far from the operatives.
@@ -597,10 +652,9 @@ func _physics_process(delta: float) -> void:
 				mission_set("streak", 0)
 				# "he is coming for the quiet one": somebody who stayed quiet
 				var ts = world.targets(index)
-				tung.hunt_id = ts[randi() % ts.size()].id
-				_emit("unanswered", [tung.hunt_id])
-				tung.set_state(TungAI.S.HUNT)
-				tung.hunt_id = tung.hunt_id
+				var quiet = ts[randi() % ts.size()].id
+				_emit("unanswered", [quiet])
+				tung.hunt(quiet)
 			_emit("call_end", [])
 
 
@@ -637,11 +691,48 @@ func net_event(type: String, args: Array) -> void:
 			if hud:
 				var who = "your" if args[0] == Net.my_id() or not Net.active() else Net.pname(args[0]) + "'s"
 				hud.subtitle("%s flash woke him up." % who, 3.0)
+		"rush":
+			rush_pid = int(args[0])
+			rush_behind = bool(args[1])
+			_rush_fx()
+		"rush_answered":
+			rush_pid = -1
+			_tear_kick = 1.0
+			if hud:
+				var who = "you" if args[0] == Net.my_id() or not Net.active() else Net.pname(args[0])
+				hud.subtitle("%s answered.  he stopped." % who, 3.0)
+				Audio.play("tung_skip", -6.0, 0.7)
+		"tung_jump":
+			var p = Vector3(args[0], args[1], args[2])
+			if tung and is_instance_valid(tung):
+				if tung.puppet:
+					tung.global_transform.origin = p
+					tung._net_pos = p
+					tung._net_vel = Vector3.ZERO
+				tung._hold_acc = 1.0
+				if here() and tung._local_dist() < 30.0:
+					_tear_kick = 0.8
+					Audio.play_at("tung_skip", p + Vector3(0, 1.4, 0), world, 0.0, rand_range(0.85, 1.15), 30.0)
 		"unanswered":
 			if hud:
 				var quiet = "you" if args[0] == Net.my_id() or not Net.active() else Net.pname(args[0])
 				hud.subtitle("he heard nothing.  he is coming for the quiet one:  %s." % quiet, 4.5)
 				Audio.play("tung", -2.0, 0.5)
+
+
+## He runs: a shriek where he is, louder still for the one he runs at, and the tape tears.
+func _rush_fx() -> void:
+	if tung == null or not is_instance_valid(tung) or not here():
+		return
+	var mine = rush_pid == Net.my_id() or not Net.active()
+	Audio.play_at("tung_rush", tung.global_transform.origin + Vector3(0, 1.6, 0), world, 8.0, rand_range(0.95, 1.05), 90.0)
+	_tear_kick = 1.0
+	if mine:
+		Audio.play("tung_rush", -6.0 if not rush_behind else -2.0)
+		if world.player:
+			world.player.add_trauma(0.6)
+	elif world.hud:
+		world.hud.subtitle("he is running at %s.  shout sahur." % Net.pname(rush_pid), 3.0)
 
 
 func _relight(l: SpotLight) -> void:
@@ -685,7 +776,8 @@ func on_request(pid: int, type: String, args: Array) -> void:
 	if args.size() > 1:
 		mission_set("portrait", max(mission_progress("portrait"), float(args[1])), pid)
 	var t = world.target_by_id(pid)
-	if t and t.pos.distance_to(tung.global_transform.origin) < 12.0 and not tung.is_threat():
+	if t and t.pos.distance_to(tung.global_transform.origin) < 12.0 and not tung.is_threat() \
+			and tung.state != TungAI.S.GONE and tung.state != TungAI.S.STILL:
 		tung.chase_id = pid
 		tung.set_state(TungAI.S.CHASE)
 		_emit("flash_woke", [pid])
@@ -693,14 +785,27 @@ func on_request(pid: int, type: String, args: Array) -> void:
 
 ## Server: operative `pid` shouted.
 func on_shout(pid: int) -> void:
+	if tung.state == TungAI.S.RUSH:
+		# anybody's "sahur" stops him dead (and it answers the call too, if there is one)
+		tung.answered()
+		_emit("rush_answered", [pid])
+		if calling and not answered:
+			_emit("answered", [pid])
+			streak += 1
+			mission_set("streak", streak, pid)
+		return
+	if tung.state == TungAI.S.STILL:
+		return
 	if calling and not answered:
 		_emit("answered", [pid])
-		tung.set_state(TungAI.S.PASSIVE)
+		if tung.state == TungAI.S.GONE:
+			tung._gone_then = "away"       # he comes back somewhere else, calm
+		else:
+			tung.set_state(TungAI.S.PASSIVE)
 		streak += 1
 		mission_set("streak", streak, pid)
 	elif not calling:
 		streak = 0
 		mission_set("streak", 0)
 		_emit("wrong_shout", [pid])
-		tung.set_state(TungAI.S.HUNT)
-		tung.hunt_id = pid
+		tung.hunt(pid)

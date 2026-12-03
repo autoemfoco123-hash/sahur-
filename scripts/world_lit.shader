@@ -28,6 +28,11 @@ uniform vec4 fog = vec4(8.0, 60.0, 1.7, 1.0); // begin, end, curve, amount
 uniform bool lite = false;
 uniform bool mono = false;                // monochrome sectors: no colour on the walls at all
 uniform float photo_gain = 1.0;           // the field camera's auto exposure (the shutter frame only)
+uniform float dark = 0.0;                 // the lamps are long dead: only the goggles' torch lights it
+uniform vec4 torch0;                      // a goggle torch: eye x, y, z, strength
+uniform vec4 torch0d;                     // its direction xyz, cos of the half angle
+uniform vec4 torch1;                      // a teammate's torch
+uniform vec4 torch1d;
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -38,6 +43,25 @@ void vertex() {
 }
 
 float nz(vec2 p) { return texture(noise_tex, p).r; }
+
+// the goggles' IR torch: a hard-ish circle where you look, a little spill right around you
+float torch_e(vec4 tp, vec4 td, vec3 p, vec3 n) {
+	if (tp.w <= 0.0) {
+		return 0.0;
+	}
+	vec3 L = p - tp.xyz;
+	float d = max(length(L), 0.001);
+	vec3 ld = L / d;
+	float c = dot(ld, td.xyz);
+	// a hot middle that falls off to a soft rim, like a real lamp behind a lens
+	float x = clamp((c - td.w) / (1.0 - td.w), 0.0, 1.0);
+	float cone = smoothstep(0.0, 0.22, x) * (0.45 + 0.55 * x * x);
+	float rim = smoothstep(td.w - 0.05, td.w, c) * 0.06;
+	float near = 0.1 * (1.0 - smoothstep(0.6, 3.2, d));
+	float fall = 1.0 / (1.0 + d * d * 0.11);
+	float lam = max(dot(n, -ld), 0.0);
+	return tp.w * ((cone + rim) * fall + near) * (0.25 + 0.75 * lam);
+}
 
 float lamp(vec4 o, vec2 p) {
 	vec2 d = p - o.xy;
@@ -134,9 +158,14 @@ void fragment() {
 		k -= off2.z * (1.0 - step(0.45, distance(c, off2.xy)));
 		k -= off3.z * (1.0 - step(0.45, distance(c, off3.xy)));
 		k = max(k, 0.0) * (1.0 - blackout * 0.97);
-		E = mix(0.32, 2.15, k);
+		E = mix(0.32, 2.15, k) * (1.0 - dark * 0.97);
 	} else {
-		E = (E + ambient) * (1.0 - blackout * 0.94);
+		E = (E + ambient) * (1.0 - blackout * 0.94) * (1.0 - dark * 0.9);
+	}
+	if (dark > 0.0) {
+		// soft knee: a wall right in front of you is bright, never a white disc
+		float te = (torch_e(torch0, torch0d, wpos, wnrm) + torch_e(torch1, torch1d, wpos, wnrm)) * 1.35;
+		E += te / (1.0 + te * 0.9) * 1.25 * dark;
 	}
 	vec3 col = alb * E * light_tint * exposure * photo_gain;
 	if (mono) {
@@ -145,6 +174,6 @@ void fragment() {
 	// distance haze
 	float fd = length(VERTEX);
 	float f = pow(clamp((fd - fog.x) / (fog.y - fog.x), 0.0, 1.0), fog.z) * fog.w;
-	col = mix(col, fog_color * (1.0 - blackout * 0.9), f);
+	col = mix(col, fog_color * (1.0 - blackout * 0.9) * (1.0 - dark), f * (1.0 - dark * 0.6));
 	ALBEDO = col;
 }

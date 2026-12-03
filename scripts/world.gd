@@ -31,6 +31,7 @@ var env: Environment
 var post: ShaderMaterial
 var uncanny
 var bake      # light_bake.gd of the current level (baked office lighting), or null
+var chat      # chat_box.gd (multiplayer only), or null
 var photo     # photo.gd: the hush field camera
 var avatars = {}          # peer id -> avatar (the other operatives)
 var enemies = []          # brainrots in spawn order (same index on every peer)
@@ -54,6 +55,9 @@ var _note_open_cb = false
 var _rig: Spatial
 var _scare = 0            # jumpscare phase: 0 none · 1 dark silence · 2 screaming
 var _scare_t = 0.0
+var _torch_light: SpotLight   # dark sectors: the goggles' torch on brainrots and operatives
+var _scare_tung = false   # his jumpscare: a tape tearing apart, the face in stops
+var _scare_step = 0.0
 var _scare_m: Spatial
 var _scare_mouth: MeshInstance
 var _scare_hands = []
@@ -111,6 +115,10 @@ func _setup() -> void:
 		cam_node.name = "Camera"
 		add_child(cam_node)
 		photo = cam_node
+		if Net.active():
+			chat = load("res://scripts/chat_box.gd").new()
+			chat.world = self
+			owner.add_child(chat)
 		if TouchControls.wanted():
 			var tc = TouchControls.new()
 			tc.world = self
@@ -433,6 +441,48 @@ func _feed_actor() -> void:
 	bake.set_actor(Vector2(o.x, o.z), 0.38 * k, 2.4)
 
 
+## Dark sectors: the goggles' IR torch lights a circle where you look (and the nearest
+## teammate's where they look). The office takes it in its shader; a real light on the camera
+## catches brainrots and operatives.
+func _feed_torch() -> void:
+	var on = bake != null and bake.dark and player != null
+	var cam = get_viewport().get_camera()
+	if on and _torch_light == null:
+		_torch_light = SpotLight.new()
+		_torch_light.light_color = Color(0.92, 1.0, 0.94)
+		_torch_light.spot_range = 24.0
+		_torch_light.spot_angle = 25.0
+		_torch_light.spot_attenuation = 1.2
+		_torch_light.spot_angle_attenuation = 1.6
+		_torch_light.light_cull_mask = Geo.VIS_ACTOR
+		_torch_light.shadow_enabled = false
+		player.cam.add_child(_torch_light)
+	var k = _nv if not my_out else 1.0
+	if _torch_light:
+		_torch_light.visible = on and k > 0.2 and not my_out
+		_torch_light.light_energy = 2.0 * k
+	if post:
+		post.set_shader_param("nv_gain", 3.2 if on else 22.0)
+	if not on or cam == null:
+		return
+	var xf = cam.global_transform
+	bake.set_torch(0, xf.origin, -xf.basis.z, k)
+	var best = null
+	var bd = 35.0
+	var me = Net.my_id()
+	for t in targets(view_sector):
+		if t.id == me or (my_out and t.id == spectate_id):
+			continue
+		var d = t.eye.distance_to(xf.origin)
+		if d < bd:
+			bd = d
+			best = t
+	if best:
+		bake.set_torch(1, best.eye, best.fwd, 0.6)
+	else:
+		bake.set_torch(1, Vector3.ZERO, Vector3.FORWARD, 0.0)
+
+
 func _by_dist(a, b) -> bool:
 	return a[0] < b[0]
 
@@ -712,6 +762,7 @@ func _process(delta: float) -> void:
 		_cull_t = 0.25
 		_cull_lamps()
 		_update_sector_vis()
+	_feed_torch()
 	if bake:
 		_feed_actor()
 		# the haze goes dark with the lights
@@ -1237,7 +1288,8 @@ func kill(_id: String, msg: String) -> void:
 	_rig = Spatial.new()
 	player.cam.add_child(_rig)
 	var m: Spatial
-	_scare_sound = {"keys": "scare_keys", "67": "scare_67", "ultra": "scare_67", "keyscient": "keyscient_scream"}.get(_id, "scare_scream")
+	_scare_sound = {"keys": "scare_keys", "67": "scare_67", "ultra": "scare_67", "keyscient": "keyscient_scream"}.get(_id, "scare_tung")
+	_scare_tung = not (_id in ["keys", "67", "ultra", "keyscient"])
 	_scare_hands = []
 	if _id == "67" or _id == "ultra":
 		var SM = load("res://scripts/sixseven_model.gd")
@@ -1276,16 +1328,18 @@ func kill(_id: String, msg: String) -> void:
 		_rig.add_child(m)
 		m.rotation.y = PI
 		# aim between the eyes and the mouth so the whole screaming face fills the view
-		_scare_base = Vector3(0, -0.02, -0.52) - Vector3(0, 2.13, 0.4)
-		# wide awake: no lids, bulging eyes, and a mouth tearing open
-		for n in ["lidL", "lidR"]:
+		_scare_base = Vector3(0, -0.02, -0.5) - Vector3(0, TungModel.LEGS + TungModel.EY - 0.1, 0.4)
+		# wide awake: no lids, the pinpricks blown wide, and the grin tearing open
+		for n in ["lidL", "lidR", "teeth"]:
 			var lid = m.find_node(n, true, false)
 			if lid:
 				lid.visible = false
 		for n in ["eyeL", "eyeR"]:
 			var eye = m.find_node(n, true, false)
 			if eye:
-				eye.scale = Vector3.ONE * 1.3
+				eye.scale = Vector3.ONE * 1.9
+		TungModel.set_tear(1.0)
+		post.set_shader_param("vhs", 1.0)
 		# the carved smile tears open (scare_mouth.gd), right along the carving
 		var body = m.find_node("body", true, false)
 		_scare_mouth = load("res://scripts/scare_mouth.gd").new()
@@ -1310,7 +1364,7 @@ func kill(_id: String, msg: String) -> void:
 	_scare_hit()
 	var tw = create_tween()
 	_death_tw = tw
-	tw.tween_interval(1.95)
+	tw.tween_interval(2.6 if _scare_tung else 1.95)
 	tw.tween_callback(self, "_scare_cut")
 	tw.tween_interval(0.8)
 	tw.tween_callback(self, "_death_screen", [msg])
@@ -1349,11 +1403,12 @@ func _scare_hit() -> void:
 	hud.fade_rect.color = Color(0, 0, 0, 0)
 	if is_instance_valid(_scare_m):
 		_scare_m.visible = true
-	Audio.scare(_scare_sound, 0.0)
+	# his: pushed into the limiter, so it is louder still than the file
+	Audio.scare(_scare_sound, 5.0 if _scare_tung else 0.0)
 	flash(1.0)
 	player.add_trauma(1.0)
 	if OS.has_feature("mobile"):
-		Input.vibrate_handheld(1900)
+		Input.vibrate_handheld(2600 if _scare_tung else 1900)
 
 
 ## Cut, not fade: black and dead silence.
@@ -1364,6 +1419,9 @@ func _scare_cut() -> void:
 	hud.fade_rect.color = Color(0, 0, 0, 1)
 	Audio.silence_all(true)
 	post.set_shader_param("invert", 0.0)
+	if _scare_tung:
+		TungModel.set_tear(0.0)
+		post.set_shader_param("vhs", 0.0)
 	if is_instance_valid(_rig):
 		_rig.queue_free()
 
@@ -1375,10 +1433,16 @@ func _scare_frame(delta: float) -> void:
 		return
 	var k = clamp(_scare_t / 0.11, 0.0, 1.0)
 	k = 1.0 - (1.0 - k) * (1.0 - k)
-	var p = _scare_base - Vector3(0, 0, 0.45) * (1.0 - k) + Vector3(0, 0, 0.04) * k
-	p += Vector3(rand_range(-1, 1) * 0.024, rand_range(-1, 1) * 0.024, rand_range(-1, 1) * 0.014)
-	_scare_m.translation = p
-	_scare_m.rotation = Vector3(rand_range(-0.07, 0.07), PI + rand_range(-0.06, 0.06), rand_range(-0.16, 0.16))
+	# his face comes in stops, like the tape: it holds, then jerks somewhere else
+	_scare_step -= delta
+	var held = _scare_tung and _scare_t > 0.12 and _scare_step > 0.0
+	if not held:
+		_scare_step = rand_range(0.05, 0.11)
+		var sh = 2.0 if _scare_tung else 1.0
+		var p = _scare_base - Vector3(0, 0, 0.45) * (1.0 - k) + Vector3(0, 0, 0.04) * k
+		p += Vector3(rand_range(-1, 1) * 0.024, rand_range(-1, 1) * 0.024, rand_range(-1, 1) * 0.014) * sh
+		_scare_m.translation = p
+		_scare_m.rotation = Vector3(rand_range(-0.07, 0.07) * sh, PI + rand_range(-0.06, 0.06) * sh, rand_range(-0.16, 0.16) * sh)
 	var open = clamp(_scare_t / 0.09, 0.0, 1.0)
 	if is_instance_valid(_scare_mouth):
 		open = 1.0 - (1.0 - open) * (1.0 - open)
@@ -1393,7 +1457,12 @@ func _scare_frame(delta: float) -> void:
 			h.rotation = Vector3(0, 0, side * (0.5 * kh + sin(_scare_t * 47.0 + i) * 0.06))
 	if not _scare_hands.empty():
 		post.set_shader_param("invert", 1.0 if fmod(_scare_t, 0.5) < 0.07 else 0.0)
-	player.add_trauma(delta * 6.0)
+	if _scare_tung:
+		# the tape: torn, rolling, a negative frame now and then (well under 3 a second)
+		post.set_shader_param("invert", 1.0 if fmod(_scare_t + 0.2, 0.7) < 0.05 else 0.0)
+		post.set_shader_param("vhs", 1.0)
+		TungModel.set_tear(0.7 + 0.3 * randf())
+	player.add_trauma(delta * (10.0 if _scare_tung else 6.0))
 	post.set_shader_param("madness", 1.0)
 	post.set_shader_param("danger", 1.0)
 	# a few hard flashes (~3 per second, under the photosensitive danger band), not a flicker
