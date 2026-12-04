@@ -145,7 +145,7 @@ local T = {
 		lobby_studio = "[STUDIO] Teleporte não funciona no Studio: a fita começa neste servidor.",
 		how_title = "INSTRUÇÕES DA FITA",
 		how_body = "• A TV da sala conta quantas pessoas existem na casa. Se tiver uma a mais, alguém não é gente.\n\n• Toda noite a TV ensina um jeito de reconhecer as cópias. Preste atenção.\n\n• Segure E para agarrar alguém. Leve até a porta da frente e jogue pra fora.\n\n• Quem é agarrado aperta ESPAÇO (ou toca na tela) sem parar para se soltar.\n\n• Nunca fique sozinho com ninguém.\n\n• Lá fora, não olhe para os postes. Bata na porta e torça para alguém abrir.\n\n• Sem energia, vá à garagem. Sem sinal, arrume a antena no jardim.\n\n• F liga a lanterna. Sobreviva até as 06:00. Cinco vezes.",
-		h_debug = "[STUDIO] N=fim da noite C=cópia na porta V=cópia dentro J=susto P=energia Q=antena O=sair G=gigante R=reveal",
+		h_debug = "[STUDIO] N=fim da noite C=cópia na porta V=cópia dentro J=susto K=rasgar P=energia Q=antena O=sair G=gigante R=reveal",
 	},
 	en = {
 		title = "SKIN",
@@ -284,7 +284,7 @@ local T = {
 		lobby_studio = "[STUDIO] Teleports do not work in Studio: the tape starts in this server.",
 		how_title = "TAPE INSTRUCTIONS",
 		how_body = "• The TV in the living room counts how many people are in the house. If there is one too many, someone is not a person.\n\n• Every night the TV teaches one way to tell the copies. Pay attention.\n\n• Hold E to grab someone. Take them to the front door and throw them out.\n\n• If you are grabbed, mash SPACE (or tap the screen) to break free.\n\n• Never stay alone with anyone.\n\n• Outside, do not look at the street lamps. Knock on the door and hope someone opens it.\n\n• No power: go to the garage. No signal: fix the antenna in the yard.\n\n• F turns on the flashlight. Survive until 06:00. Five times.",
-		h_debug = "[STUDIO] N=end night C=copy at door V=copy inside J=jumpscare P=power Q=antenna O=go outside G=giant R=reveal",
+		h_debug = "[STUDIO] N=end night C=copy at door V=copy inside J=jumpscare K=tear P=power Q=antenna O=go outside G=giant R=reveal",
 	},
 }
 

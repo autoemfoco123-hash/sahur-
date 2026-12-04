@@ -70,6 +70,13 @@ Depois do final, ou para quem foi levado e está só assistindo, aparece o botã
 - A partir da **noite 4**, quem fica sozinho pode ser trocado por uma cópia sem perceber.
 - **F** liga a lanterna. Quem é levado assiste aos outros (**Z** / **X** para trocar de pessoa) e volta na próxima noite.
 
+### Quando o Ocupante leva alguém
+
+- **Quem foi pego** vê o Ocupante vir para cima, os braços dele entrando pelos lados da tela, sente ser levantado e puxado (a tela gira), ouve o rasgo, e aí **a tela fica vermelha**, com sangue escorrendo na câmera, e escurece até ficar **preta**.
+- **Quem está vendo** vê a cópia virar o Ocupante. Ele levanta a pessoa (com o avatar dela), segura deitada atravessada nas duas mãos e puxa. O corpo estica, os fios de carne arrebentam, e ele **rasga a pessoa ao meio** e joga as duas metades longe. O sangue espirra, escorre das metades e forma poças no chão e nas paredes. As metades e o sangue somem depois de um tempo.
+- O som do rasgo (carne esticando, osso estalando, sangue) e o da metade caindo no chão estão no arquivo de som.
+- Para tirar o sangue e o rasgo, mude `GORE = false` no Config. Ele ainda agarra e levanta, mas a pessoa só some (veja "Questionário de maturidade").
+
 O jogo aparece em português ou em inglês, conforme o idioma do Roblox de cada jogador.
 
 ---
@@ -101,7 +108,7 @@ O jogo usa esses modelos automaticamente quando as APIs não estão liberadas. S
 
 ### 3. Som (um arquivo só)
 
-Todos os sons do jogo estão num único arquivo, **`sounds/skin_sounds.ogg`** (2 min 25 s).
+Todos os sons do jogo estão num único arquivo, **`sounds/skin_sounds.ogg`** (2 min 29 s). Se você já tinha enviado uma versão antiga, envie esta de novo e troque o ID: os dois sons do rasgo foram colocados no fim do arquivo.
 
 1. Envie esse arquivo pelo **Creator Hub → Development Items → Audio**, ou pelo **Asset Manager** do Studio.
 2. Copie o número do ID.
@@ -112,7 +119,12 @@ Com `SOUND_ID = 0` o jogo funciona, mas fica sem som (só os passos usam um som 
 
 ### 4. Questionário de maturidade
 
-O jogo tem sustos fortes e uma criatura perturbadora. Vá em **Creator Hub → sua experiência → Experience Questionnaire** e responda com sinceridade. O resultado esperado é **Moderate** (violência / terror moderados). Sem o questionário, a experiência não aparece para todo mundo.
+O jogo tem sustos fortes e uma criatura perturbadora. Vá em **Creator Hub → sua experiência → Experience Questionnaire** e responda com sinceridade. Sem o questionário, a experiência não aparece para todo mundo.
+
+- Com `GORE = true` (o padrão), a pessoa é **rasgada ao meio com sangue**. Respondendo com sinceridade (violência forte, sangue realista), o resultado provavelmente fica em **Restricted (17+)**. Nesse caso só entra quem verificou a idade com documento, e o público fica bem menor.
+- Com `GORE = false`, não tem sangue nem corpo rasgado. O resultado esperado fica em torno de **Moderate** (violência e medo moderados).
+
+A classificação final é do Roblox, conforme as respostas. Se o jogo for publicado com uma classificação menor do que o conteúdo, ele pode ser moderado.
 
 ### 5. Antes de lançar
 
@@ -136,7 +148,8 @@ Dentro da casa, a primeira noite começa em 6 segundos. Existem teclas de teste 
 | N | termina a noite |
 | C | uma cópia bate na porta |
 | V | uma cópia aparece dentro da casa |
-| J | o susto final (jumpscare) |
+| J | o susto de quem é pego (tela vermelha) |
+| K | uma cópia sua é rasgada na sua frente (o que os outros veem) |
 | P | liga/desliga a energia |
 | Q | derruba/arruma a antena |
 | O | te joga para fora |
@@ -154,7 +167,8 @@ Tudo o que dá para ajustar está em **ReplicatedStorage → Shared → Config**
 - tamanho máximo das fitas (`MAX_PARTY`), contagem antes de uma fita cheia começar (`PARTY_COUNTDOWN`) e quanto a casa espera a fita chegar (`PARTY_WAIT`);
 - duração da noite (`NIGHT_LENGTH`) e número de noites;
 - quando as cópias chegam, quantas podem existir e quanto tempo esperam;
-- velocidade do gigante, e chance de cair a energia e a antena.
+- velocidade do gigante, e chance de cair a energia e a antena;
+- o rasgo com sangue quando alguém é levado (`GORE`).
 
 Os valores de cada lista são por noite (1 a 5).
 
@@ -172,7 +186,7 @@ O projeto usa **Rojo 7**: `default.project.json` monta o lugar a partir das past
 | Pasta | O que tem |
 |---|---|
 | `src/server` | lobby e fitas (`Lobby`), rodadas, cópias, agarrar e jogar pra fora, porta, gigante, energia e antena |
-| `src/client` | menu (`Menu`: o corredor; `MenuUi`: as telas), filtro VHS, HUD, TV, sustos, lanterna, passos, espectador |
+| `src/client` | menu (`Menu`: o corredor; `MenuUi`: as telas), filtro VHS, HUD, TV, sustos (`Scares`; o rasgo visto pelos outros em `Gore`), lanterna, passos, espectador |
 | `src/first` | a tela de carregamento (fita "PLAY") |
 | `src/shared` | Config, textos em PT/EN, mapa dos sons e dados do Ocupante |
 | `assets` | o mapa (`Map.rbxm`), o corredor do menu (`Menu.rbxm`), a criatura de peças e os `.glb` |

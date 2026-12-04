@@ -51,6 +51,11 @@ local Config = {
 
 	TELLS = { "shadow", "silent", "stare", "name", "tall", "flicker" },
 
+	-- Being taken: the Occupant tears the body in half (blood, the halves thrown, pools on the
+	-- floor). false = it still grabs and lifts, but the body just vanishes. Strong gore raises the
+	-- age rating Roblox asks for (see README).
+	GORE = true,
+
 	-- Studio only: number keys and letters for testing (see README)
 	DEBUG_KEYS = true,
 }

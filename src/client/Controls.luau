@@ -24,6 +24,7 @@ local DEBUG = {
 	[Enum.KeyCode.C] = "C",
 	[Enum.KeyCode.V] = "V",
 	[Enum.KeyCode.J] = "J",
+	[Enum.KeyCode.K] = "K",
 	[Enum.KeyCode.P] = "P",
 	[Enum.KeyCode.Q] = "A", -- A is a movement key
 	[Enum.KeyCode.O] = "O",

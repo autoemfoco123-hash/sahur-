@@ -45,14 +45,16 @@ function Rounds.take(victim: Player, by: Model?)
 		hum.WalkSpeed = 0
 	end
 	Net.get("Scare"):FireClient(victim, "jumpscare", { outside = l == "Outside" })
+	-- everyone else watches it tear the body in half (each client builds that scene itself from
+	-- the character, which stays a little longer; they hide the real one)
+	local seen = { pos = pos, char = victim.Character, by = by, outside = l == "Outside" }
 	for _, p in Players:GetPlayers() do
 		if p ~= victim then
-			Net.get("Scare"):FireClient(p, "taken", { pos = pos })
+			Net.get("Scare"):FireClient(p, "taken", seen)
 		end
 	end
 	State.notice(State.humans(), "h_someone_taken")
-	local _ = by
-	task.delay(1.8, function()
+	task.delay(2.4, function()
 		if State.life(victim) == "Taken" then
 			Characters.despawn(victim)
 		end
@@ -332,6 +334,40 @@ function Rounds.debug(p: Player, cmd: string)
 		Copies.spawnInside()
 	elseif cmd == "J" then
 		Net.get("Scare"):FireClient(p, "jumpscare", {})
+	elseif cmd == "K" then
+		-- a copy of you in front of you, torn the way the others would see you torn
+		local c = p.Character
+		local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if c and root then
+			local was = c.Archivable
+			c.Archivable = true
+			local dummy = c:Clone()
+			c.Archivable = was
+			if dummy then
+				for _, d in dummy:GetDescendants() do
+					if d:IsA("LuaSourceContainer") then
+						d:Destroy()
+					end
+				end
+				local dr = dummy:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if dr then
+					dr.Anchored = true
+				end
+				local h = dummy:FindFirstChildOfClass("Humanoid")
+				if h then
+					h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+				end
+				dummy.Name = "TearTest"
+				dummy:PivotTo(root.CFrame * CFrame.new(0, 0, -14) * CFrame.Angles(0, math.pi, 0))
+				dummy.Parent = Workspace
+				task.delay(0.3, function()
+					local seen = { pos = dummy:GetPivot().Position, char = dummy, outside = State.life(p) == "Outside" }
+					Net.get("Scare"):FireClient(p, "taken", seen)
+					task.wait(3)
+					dummy:Destroy()
+				end)
+			end
+		end
 	elseif cmd == "P" then
 		House.setPower(not State.get("Power"))
 	elseif cmd == "A" then

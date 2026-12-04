@@ -40,4 +40,6 @@ return {
 	step_wood_3 = { start = 142.7168, length = 0.7000, loop = false },
 	step_grass_0 = { start = 143.6668, length = 0.7000, loop = false },
 	step_grass_1 = { start = 144.6168, length = 0.7000, loop = false },
+	tear = { start = 145.5668, length = 2.0000, loop = false },
+	splat = { start = 147.8168, length = 1.0000, loop = false },
 }

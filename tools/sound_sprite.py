@@ -19,7 +19,7 @@ ROOT = os.path.join(HERE, "..")
 SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "..", "rot3", "sounds")
 sys.path.insert(0, os.path.join(SRC, "..", "tools"))
 import dsp  # noqa: E402
-from dsp import SR, bp, env_exp, hp, lp, osc, reson, sat, tt, white  # noqa: E402
+from dsp import SR, bp, env_exp, hp, lp, osc, reson, sat, tt, tvf, white  # noqa: E402
 
 GAP = 0.25
 
@@ -127,6 +127,114 @@ def knock_wrong():
     return y
 
 
+# ------------------------------------------------------------------ being torn in half
+# (each has its own random generator, so adding these never changes the clips above)
+
+
+def drops(d, n, seed, lo=500, hi=1500):
+    """Wet drops: tiny pitched blips that rise like a bubble closing."""
+    rng = np.random.default_rng(seed)
+    y = np.zeros(int(d * SR))
+    for _ in range(n):
+        L = int(rng.uniform(0.015, 0.05) * SR)
+        at = int(rng.random() * max(1, len(y) - L))
+        t = np.arange(L) / SR
+        f = rng.uniform(lo, hi) * (1 + rng.uniform(0.8, 2.5) * t / t[-1])
+        b = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * rng.uniform(60, 140)) * np.minimum(1, t / 0.002)
+        y[at : at + L] += b * rng.uniform(0.3, 1.0)
+    return y
+
+
+def strain(d, seed):
+    """Flesh stretching: a slow stick-slip groan that rises, wet underneath."""
+    rng = np.random.default_rng(seed)
+    t = np.arange(int(d * SR)) / SR
+    rate = 14 + 70 * (t / d) ** 1.5
+    ph = np.cumsum(rate) / SR
+    pulses = np.zeros(len(t))
+    idx = np.nonzero(np.diff(np.floor(ph)) > 0)[0]
+    pulses[idx] = 0.5 + 0.5 * rng.random(len(idx))
+    body = reson(pulses, 160, 6) + reson(pulses, 380, 9) * 0.8 + reson(pulses, 820, 12) * 0.4
+    wob = np.abs(np.sin(2 * np.pi * 7 * t + 3 * np.sin(2 * np.pi * 2.3 * t)))
+    wet = lp(rng.standard_normal(len(t)), 500) * (0.4 + 0.6 * wob)
+    env = np.minimum(1, t / 0.12) * (0.4 + 0.6 * t / d)
+    return (peak(body, 1.0) + peak(wet, 0.45)) * env
+
+
+def rip(d, seed):
+    """The tear itself: a dense crackle of fibres giving way."""
+    rng = np.random.default_rng(seed)
+    n = int(d * SR)
+    t = np.arange(n) / SR
+    env = np.minimum(1, t / 0.01) * np.exp(-t * 3.2)
+    imp = (rng.random(n) < 0.09 * env) * rng.standard_normal(n)
+    grains = np.convolve(imp, np.exp(-np.arange(int(0.004 * SR)) / SR * 900), mode="same")
+    noise = rng.standard_normal(n)
+    am = np.abs(lp(rng.standard_normal(n), 60))
+    am = am / (np.max(am) + 1e-9)
+    hiss = bp(noise, 900, 6500) * env * (0.35 + 0.65 * am)
+    low = lp(noise, 380) * env
+    return peak(bp(grains, 500, 7000), 1.0) + peak(hiss, 0.5) + peak(low, 0.45)
+
+
+def snap(seed, f=(700, 1900, 3600)):
+    """A bone giving: a sharp click with a short woody ring."""
+    rng = np.random.default_rng(seed)
+    n = int(0.14 * SR)
+    x = rng.standard_normal(n) * env_exp(n, 70)
+    y = reson(x, f[0], 5) * 0.8 + reson(x, f[1], 7) * 0.6 + reson(x, f[2], 9) * 0.35
+    click = hp(rng.standard_normal(n), 2500) * env_exp(n, 450)
+    return sat(peak(y, 0.8) + peak(click, 0.9), 2.5)
+
+
+def gush(d, seed):
+    """Blood letting go: a wet gurgling pour that thins out, with drops."""
+    rng = np.random.default_rng(seed)
+    n = int(d * SR)
+    t = np.arange(n) / SR
+    f = 260 + 180 * np.sin(2 * np.pi * 5.5 * t) + 120 * np.sin(2 * np.pi * 13 * t + 1)
+    pour = tvf(rng.standard_normal(n), f, kind="bp", q=5) * np.exp(-t * 2.2) * np.minimum(1, t / 0.02)
+    return peak(pour, 0.8) + peak(drops(d, int(30 * d), seed + 1), 0.5) * np.exp(-t * 1.2)
+
+
+def thump(d=0.5, f=90, rate=10):
+    t = np.arange(int(d * SR)) / SR
+    return np.sin(2 * np.pi * np.cumsum(f * (1 + 0.8 * np.exp(-t * 25))) / SR) * np.exp(-t * rate)
+
+
+def mixat(y, x, at, g=1.0):
+    i = int(at * SR)
+    j = min(len(y), i + len(x))
+    y[i:j] += x[: j - i] * g
+
+
+def tear():
+    """Stretching (0-0.5 s), the rip with bones snapping (0.5 s), then the pour."""
+    y = np.zeros(int(2.0 * SR))
+    mixat(y, strain(0.56, 11), 0.0, 0.9)
+    mixat(y, drops(0.5, 6, 12), 0.1, 0.3)
+    mixat(y, rip(0.5, 13), 0.47, 1.0)
+    mixat(y, snap(14), 0.5, 1.0)
+    mixat(y, snap(15, (600, 1500, 3000)), 0.56, 0.8)
+    mixat(y, snap(16, (900, 2300, 4200)), 0.64, 0.55)
+    mixat(y, thump(), 0.5, 0.9)
+    mixat(y, gush(1.4, 17), 0.55, 0.9)
+    return sat(y * 1.3, 1.6)
+
+
+def splat():
+    """Half a body hitting the floor."""
+    rng = np.random.default_rng(21)
+    y = np.zeros(int(1.0 * SR))
+    n = int(0.35 * SR)
+    t = np.arange(n) / SR
+    mixat(y, peak(lp(rng.standard_normal(n), 700) * np.exp(-t * 22), 1.0), 0.0)
+    mixat(y, thump(0.4, 70, 14), 0.0, 0.9)
+    mixat(y, drops(0.8, 22, 22), 0.03, 0.4)
+    mixat(y, gush(0.7, 23), 0.02, 0.4)
+    return sat(y, 1.5)
+
+
 CLIPS = [
     # name, builder, loop, level ("peak" or rms target)
     ("amb_inside", lambda: load("amb_hall"), True, ("rms", 0.12)),
@@ -167,6 +275,9 @@ CLIPS = [
     ("step_wood_3", lambda: load("step_wood_3"), False, ("peak", 0.7)),
     ("step_grass_0", lambda: load("step_grass_0"), False, ("peak", 0.7)),
     ("step_grass_1", lambda: load("step_grass_1"), False, ("peak", 0.7)),
+    # new clips go at the end, so the offsets above never move
+    ("tear", tear, False, ("peak", 1.0)),
+    ("splat", splat, False, ("peak", 0.9)),
 ]
 
 
