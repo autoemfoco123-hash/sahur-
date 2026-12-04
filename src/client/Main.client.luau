@@ -1,29 +1,71 @@
 -- SKIN — client entry point. In the lobby it runs the menu; in a tape's own server, the game.
+-- Every step is guarded: a part that fails is reported on screen (first/Loading.client.luau)
+-- and the rest still opens, so the screen never just stays black.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local player = Players.LocalPlayer
+local function stage(name: string)
+	player:SetAttribute("SkinBoot", name)
+end
+stage("módulos")
+
+local function report(what: string, err: any)
+	task.spawn(error, "[SKIN] " .. what .. ": " .. tostring(err), 0)
+end
+
+-- a module that fails to load is reported and replaced by an empty one
+local function need(name: string): any
+	local ok, res = pcall(function()
+		return require(script.Parent:WaitForChild(name, 10) :: ModuleScript)
+	end)
+	if ok then
+		return res
+	end
+	report("não carregou " .. name, res)
+	return setmetatable({}, {
+		__index = function()
+			return function() end
+		end,
+	})
+end
+
+local function try(what: string, fn: (...any) -> (), ...: any): boolean
+	local ok, err = pcall(fn, ...)
+	if not ok then
+		report(what, err)
+	end
+	return ok
+end
+
 local Net = require(ReplicatedStorage.Shared.Net)
 local Strings = require(ReplicatedStorage.Shared.Strings)
-local Sound = require(script.Parent.Sound)
-local Occupant = require(script.Parent.Occupant)
-local Vhs = require(script.Parent.Vhs)
-local Menu = require(script.Parent.Menu)
-local Hud = require(script.Parent.Hud)
-local Tv = require(script.Parent.Tv)
-local Effects = require(script.Parent.Effects)
-local Ears = require(script.Parent.Ears)
-local Scares = require(script.Parent.Scares)
-local Controls = require(script.Parent.Controls)
-local FirstPerson = require(script.Parent.FirstPerson)
+local Sound = need("Sound")
+local Occupant = need("Occupant")
+local Vhs = need("Vhs")
+local Menu = need("Menu")
+local Hud = need("Hud")
+local Tv = need("Tv")
+local Effects = need("Effects")
+local Ears = need("Ears")
+local Scares = need("Scares")
+local Controls = need("Controls")
+local FirstPerson = need("FirstPerson")
 
+stage("esperando o servidor")
 local state = ReplicatedStorage:WaitForChild("SkinState") :: Folder
 while (state:GetAttribute("Mode") or "") == "" do
-	state:GetAttributeChangedSignal("Mode"):Wait()
+	task.wait(0.2)
 end
+stage("remotes")
 Net.folder()
 
-Vhs.init(state)
-task.spawn(Occupant.init)
+stage("fita")
+-- in their own threads: if one of them ever got stuck, the menu still opens
+task.spawn(try, "efeito de fita", Vhs.init, state)
+task.spawn(try, "Ocupante", Occupant.init)
+stage("eventos")
 
 local IMPORTANT = {
 	h_power_out = true,
@@ -88,16 +130,17 @@ local function startGame()
 		return
 	end
 	playing = true
-	Menu.close()
+	stage("partida")
+	try("fechar o menu", Menu.close)
 	local map = Workspace:WaitForChild("Map") :: Model
-	Sound.setWorld(map)
-	Hud.init(state)
-	Tv.init(state, map)
-	Effects.init(state, map)
-	Ears.init(state, map)
-	Scares.init(state, map)
-	Controls.init(state)
-	FirstPerson.init()
+	try("som", Sound.setWorld, map)
+	try("HUD", Hud.init, state)
+	try("TV", Tv.init, state, map)
+	try("efeitos", Effects.init, state, map)
+	try("ouvidos", Ears.init, state, map)
+	try("sustos", Scares.init, state, map)
+	try("controles", Controls.init, state)
+	try("primeira pessoa", FirstPerson.init)
 
 	Net.get("Broadcast").OnClientEvent:Connect(function(lines)
 		if type(lines) == "table" then
@@ -117,8 +160,11 @@ end
 
 if state:GetAttribute("Mode") == "Game" then
 	startGame()
+	stage("partida ok")
 else
-	Menu.init(state)
+	stage("menu")
+	try("menu", Menu.init, state)
+	stage("menu ok")
 	-- in Studio the tape starts in this same server
 	state:GetAttributeChangedSignal("Mode"):Connect(function()
 		if state:GetAttribute("Mode") == "Game" then

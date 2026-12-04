@@ -1,0 +1,41 @@
+# Publica o SKIN.rbxl deste ramo no Roblox sempre que ele muda (ou pelo botão "Run workflow").
+# Precisa, uma vez só, do segredo ROBLOX_API_KEY em Settings > Secrets and variables > Actions.
+name: Publicar SKIN no Roblox
+
+on:
+  push:
+    branches: [skin-roblox]
+    paths: ["SKIN.rbxl"]
+  workflow_dispatch:
+
+concurrency:
+  group: publicar-skin
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publicar o lugar
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID || '5165439399' }}
+          PLACE_ID: ${{ vars.ROBLOX_PLACE_ID || '14997378270' }}
+        run: |
+          if [ -z "$ROBLOX_API_KEY" ]; then
+            echo "::warning::Falta o segredo ROBLOX_API_KEY (Settings > Secrets and variables > Actions). Nada foi publicado."
+            exit 0
+          fi
+          code=$(curl -sS -o resposta.json -w '%{http_code}' -X POST \
+            "https://apis.roblox.com/universes/v1/${UNIVERSE_ID}/places/${PLACE_ID}/versions?versionType=Published" \
+            -H "x-api-key: ${ROBLOX_API_KEY}" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary @SKIN.rbxl)
+          cat resposta.json; echo
+          if [ "$code" != "200" ]; then
+            echo "::error::O Roblox respondeu $code. 401/403: a chave não tem permissão (universe-places: write nesta experiência) ou o IP não está liberado (use 0.0.0.0/0)."
+            exit 1
+          fi
+          echo "::notice::Publicado no Roblox: versão $(jq -r .versionNumber resposta.json)"

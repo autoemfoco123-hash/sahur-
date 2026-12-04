@@ -161,6 +161,29 @@ O jogo já funciona inteiro com controle: o menu, agarrar, se debater, a lantern
 3. O Roblox pede que jogos de console sigam as regras de console: tudo jogável com controle, texto legível na TV e nenhum link ou menção a sites de fora. O SKIN já segue isso.
 4. Com `GORE = true` o jogo provavelmente fica 17+, e jogos 17+ só abrem para quem verificou a idade. Para o console, `GORE = false` é o caminho mais seguro.
 
+### 7. Publicar sozinho pelo GitHub (sem trocar o .rbxl à mão)
+
+Este ramo tem uma automação (`.github/workflows/publicar-skin.yml`): toda vez que o `SKIN.rbxl` muda no GitHub, ele é publicado no Roblox sozinho. Você só configura uma vez:
+
+1. **Chave do Roblox:** em **create.roblox.com → Open Cloud → API Keys → Create API Key**:
+   - em **Access Permissions**, adicione **universe-places** e escolha a sua experiência, com permissão **Write**;
+   - em **Security → Accepted IP Addresses**, coloque `0.0.0.0/0`, porque o GitHub muda de IP a cada vez;
+   - salve e copie a chave.
+2. **Guardar a chave no GitHub:** no repositório, vá em **Settings → Secrets and variables → Actions → New repository secret**.
+   - Nome: `ROBLOX_API_KEY`.
+   - Valor: a chave copiada.
+3. Pronto. Para publicar a versão atual sem esperar uma mudança, use **Actions → Publicar SKIN no Roblox → Run workflow**.
+
+Para mandar para outro lugar ou experiência, crie em **Settings → Secrets and variables → Actions → Variables** as variáveis `ROBLOX_UNIVERSE_ID` e `ROBLOX_PLACE_ID`.
+
+A chave é um segredo: não cole em conversa nem em arquivo do repositório.
+
+### Se a tela ficar parada no "S K I N"
+
+Se o jogo não abrir em 20 segundos, a tela de carregamento não some mais. O texto muda para **A FITA TRAVOU** e aparece um painel dizendo até onde o cliente e o servidor chegaram, com os erros dos dois. No console não existe "Developer Console", então é esse painel que mostra o problema: tire uma foto dele.
+
+Depois que o jogo abre, erros novos aparecem num painel vermelho embaixo da tela, mas **só para o dono do jogo**. Esse painel some sozinho depois de 45 segundos.
+
 ---
 
 ## Testar no Studio
