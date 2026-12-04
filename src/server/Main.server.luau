@@ -15,6 +15,7 @@ local Grab = require(script.Parent.Grab)
 local Giant = require(script.Parent.Giant)
 local Characters = require(script.Parent.Characters)
 local Rounds = require(script.Parent.Rounds)
+local Lobby = require(script.Parent.Lobby)
 
 -- night, everywhere
 Lighting.ClockTime = 0.4
@@ -58,21 +59,53 @@ PhysicsService:CollisionGroupSetCollidable("Carried", "Carried", false)
 Net.folder()
 local map = Workspace:WaitForChild("Map") :: Model
 State.init(map)
-House.init(map)
-Copies.init(map)
-Grab.init()
-Giant.init(map)
-Characters.init(map)
-Rounds.init()
 
-Copies.attachGrab = Grab.attach
-Copies.onRemove = Grab.releaseModel
-Characters.attachGrab = Grab.attach
+-- One place, two jobs: public servers are the lobby (the menu), and each tape gets its own
+-- reserved server of this same place, where the nights are played.
+local reserved = game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
+local started = false
 
-Players.PlayerAdded:Connect(Rounds.playerAdded)
-Players.PlayerRemoving:Connect(Rounds.playerRemoving)
-for _, p in Players:GetPlayers() do
-	task.spawn(Rounds.playerAdded, p)
+local function startGame()
+	if started then
+		return
+	end
+	started = true
+	Lobby.stop()
+	local menu = Workspace:FindFirstChild("Menu")
+	if menu then
+		menu:Destroy()
+	end
+	State.set("Reserved", reserved)
+	State.set("Mode", "Game")
+	State.set("Phase", "Lobby")
+	House.init(map)
+	Copies.init(map)
+	Grab.init()
+	Giant.init(map)
+	Characters.init(map)
+	Rounds.reserved = reserved
+	Rounds.init()
+
+	Copies.attachGrab = Grab.attach
+	Copies.onRemove = Grab.releaseModel
+	Characters.attachGrab = Grab.attach
+
+	Players.PlayerAdded:Connect(Rounds.playerAdded)
+	Players.PlayerRemoving:Connect(Rounds.playerRemoving)
+	for _, p in Players:GetPlayers() do
+		task.spawn(Rounds.playerAdded, p)
+	end
+	task.spawn(Rounds.run)
 end
 
-task.spawn(Rounds.run)
+if reserved then
+	startGame()
+else
+	State.set("Mode", "Lobby")
+	State.set("Phase", "Menu")
+	Lobby.startHere = function(_members)
+		-- Studio only: there are no teleports, so the tape is played right here
+		startGame()
+	end
+	Lobby.init()
+end

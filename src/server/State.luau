@@ -18,6 +18,7 @@ function State.init(map: Model)
 	State.map = map
 	local f = Instance.new("Folder")
 	f.Name = "SkinState"
+	f:SetAttribute("Mode", "")
 	f:SetAttribute("Phase", "Lobby")
 	f:SetAttribute("Night", 0)
 	f:SetAttribute("NightStart", 0)

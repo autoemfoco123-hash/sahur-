@@ -8,6 +8,38 @@ São cinco noites numa casa, das 22:00 às 06:00, gravadas numa fita VHS. Lá fo
 
 ---
 
+## O menu e o lobby
+
+Ao entrar, você está no fim de um **corredor escuro de uma casa velha**. Lá no fundo, perto da janela, existe alguém parado: é **você**, com o seu próprio avatar.
+
+- Cada vez que as lâmpadas piscam, ele está **mais perto**.
+- Primeiro ele só fica parado. Depois passa a **encarar** a câmera. Depois **inclina a cabeça** de um jeito errado.
+- Quando chega perto o bastante, as luzes apagam, e quem aparece é o **Ocupante**, colado na tela.
+- Aí tudo recomeça, com o título piscando frases como "ESSA NÃO É VOCÊ".
+
+O menu tem **JOGAR**, **COMO JOGAR** e **CRÉDITOS**. Tudo aparece como uma fita VHS: contador de fita, ruído, "◀◀ REW" ao entrar no jogo.
+
+### Fitas (grupos de 1 a 8 pessoas)
+
+Em **JOGAR** aparece a lista de **fitas**. Cada fita é um grupo que vai jogar junto, numa casa só dele.
+
+- **+ GRAVAR NOVA FITA:** escolha quantas pessoas vão na casa, de **1 a 8** (1 = **sozinho**). Pode marcar **SÓ AMIGOS** para que só os amigos de quem criou possam entrar.
+- **ENTRAR:** entra numa fita que ainda tem vaga. Se a fita estiver cheia, aparece **CHEIA**.
+- Quando a fita **enche**, ela começa sozinha depois de alguns segundos. A fita de 1 pessoa começa em 3 segundos.
+- O **dono** da fita (marcado como **DONO**) pode:
+  - mudar o número de pessoas com **◀ ▶**, mas nunca para menos do que as que já estão lá;
+  - ligar ou desligar **SÓ AMIGOS**;
+  - **TIRAR** alguém da fita;
+  - apertar **COMEÇAR AGORA** sem esperar encher.
+- Se o dono sair, a próxima pessoa da fita vira dona.
+- **SAIR DA FITA** volta para a lista. Se alguém sair durante a contagem, a contagem para, a não ser que o dono tenha mandado começar.
+
+Quando a fita começa, a tela rebobina e todo mundo da fita vai junto para um **servidor só deles**, onde as cinco noites acontecem. Lá, o jogo espera todas as pessoas da fita chegarem (no máximo 30 segundos) antes de começar.
+
+Depois do final, ou para quem foi levado e está só assistindo, aparece o botão **VOLTAR AO LOBBY**. No fim da fita, todo mundo volta para o lobby automaticamente.
+
+---
+
 ## Como se joga
 
 - A **TV da sala** conta quantas pessoas existem na casa. Se a contagem tiver uma pessoa a mais, uma delas não é gente.
@@ -77,14 +109,19 @@ O jogo tem sustos fortes e uma criatura perturbadora. Vá em **Creator Hub → s
 ### 5. Antes de lançar
 
 - **Ícone e thumbnails:** use imagens do Ocupante com o filtro VHS.
-- **Servidores:** em Game Settings → Places, deixe de **4 a 8 jogadores** por servidor. Com poucas pessoas o jogo fica fácil demais; com muitas, a contagem vira bagunça.
-- Teste com amigos ou com **Test → Clients and Servers → 2 ou 3 jogadores**.
+- **Tamanho do servidor:** em **Game Settings → Places → Max Players**, use por volta de **16**. Esse número vale para o lobby (onde várias fitas se formam ao mesmo tempo). A casa de cada fita só recebe as pessoas da própria fita (no máximo 8), então o número não deve ser menor que 8.
+- **As fitas só levam para outro servidor no jogo publicado.** O Roblox não deixa teleportar dentro do Studio (veja "Testar no Studio").
+- Teste com amigos no jogo publicado, ou no Studio com **Test → Clients and Servers → 2 ou 3 jogadores**.
 
 ---
 
 ## Testar no Studio
 
-Ao apertar **Play** no Studio, a fita começa em 6 segundos. Existem teclas de teste que só funcionam no Studio:
+Ao apertar **Play** no Studio, aparece o menu. Vá em **JOGAR → + GRAVAR NOVA FITA**, escolha **1** e aperte **GRAVAR**.
+
+Como o Studio não deixa teleportar, a fita começa **no mesmo servidor**: o menu some e a casa aparece. Por isso, no Studio, use só uma fita por teste. Para ver o lobby com várias pessoas, use **Test → Clients and Servers** com 2 ou 3 jogadores, ou teste no jogo publicado.
+
+Dentro da casa, a primeira noite começa em 6 segundos. Existem teclas de teste que só funcionam no Studio:
 
 | Tecla | O que faz |
 |---|---|
@@ -106,6 +143,7 @@ Para desligar essas teclas, mude `DEBUG_KEYS = false` no Config.
 
 Tudo o que dá para ajustar está em **ReplicatedStorage → Shared → Config**:
 
+- tamanho máximo das fitas (`MAX_PARTY`), contagem antes de uma fita cheia começar (`PARTY_COUNTDOWN`) e quanto a casa espera a fita chegar (`PARTY_WAIT`);
 - duração da noite (`NIGHT_LENGTH`) e número de noites;
 - quando as cópias chegam, quantas podem existir e quanto tempo esperam;
 - velocidade do gigante, e chance de cair a energia e a antena.
@@ -125,11 +163,14 @@ O projeto usa **Rojo 7**: `default.project.json` monta o lugar a partir das past
 
 | Pasta | O que tem |
 |---|---|
-| `src/server` | rodadas, cópias, agarrar e jogar pra fora, porta, gigante, energia e antena |
-| `src/client` | filtro VHS, HUD, TV, sustos, lanterna, passos, espectador |
+| `src/server` | lobby e fitas (`Lobby`), rodadas, cópias, agarrar e jogar pra fora, porta, gigante, energia e antena |
+| `src/client` | menu (`Menu`), filtro VHS, HUD, TV, sustos, lanterna, passos, espectador |
+| `src/first` | a tela de carregamento (fita "PLAY") |
 | `src/shared` | Config, textos em PT/EN, mapa dos sons e dados do Ocupante |
-| `assets` | o mapa (`Map.rbxm`), a criatura de peças e os `.glb` |
-| `tools` | geradores do mapa, da escultura e do arquivo de som |
+| `assets` | o mapa (`Map.rbxm`), o corredor do menu (`Menu.rbxm`), a criatura de peças e os `.glb` |
+| `tools` | geradores do mapa, do corredor, da escultura e do arquivo de som |
+
+O mesmo lugar funciona de dois jeitos: num servidor público ele é o **lobby**; num servidor reservado (criado quando uma fita começa) ele é a **casa**.
 
 Comandos:
 
@@ -141,7 +182,7 @@ Comandos:
   ```bash
   rojo serve
   ```
-- Refazer o mapa e a criatura de peças (precisa do Lune):
+- Refazer o mapa, o corredor do menu e a criatura de peças (precisa do Lune):
   ```bash
   lune run tools/build_assets.luau
   ```

@@ -9,10 +9,13 @@ local NAMES = {
 	"Scare", -- (kind, data)
 	"Giant", -- (lamp index | nil)
 	"Notice", -- (key, args): a line of text on the HUD
+	"PartyGo", -- (true | false): your tape is leaving for the house / the trip failed
 	-- client -> server
 	"Flashlight", -- (on)
 	"Struggle", -- ()
 	"Debug", -- (command)
+	"Party", -- (action, a, b): create / join / leave / size / friends / start / kick
+	"ToLobby", -- (): back to the lobby
 }
 
 local Net = {}

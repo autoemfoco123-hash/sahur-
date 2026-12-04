@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -14,6 +15,11 @@ local Giant = require(script.Parent.Giant)
 local Characters = require(script.Parent.Characters)
 
 local Rounds = {}
+-- true in the tape's own (reserved) server: people arrive from the lobby and go back to it
+Rounds.reserved = false
+
+local expected = 0 -- how many people the lobby sent here
+local firstArrival = 0
 
 local skipNight = false
 local usedTells: { [string]: boolean } = {}
@@ -123,8 +129,15 @@ local function lobby()
 	Giant.reset()
 	House.reset()
 	everyoneInside()
-	while #Players:GetPlayers() < Config.MIN_PLAYERS do
-		task.wait(1)
+	-- wait for the whole tape to arrive (or for the stragglers to give up)
+	while true do
+		local n = #Players:GetPlayers()
+		local enough = n >= math.max(Config.MIN_PLAYERS, expected)
+		local waited = firstArrival > 0 and os.clock() - firstArrival > Config.PARTY_WAIT
+		if n >= 1 and (enough or waited) then
+			break
+		end
+		task.wait(0.5)
 	end
 	local t = RunService:IsStudio() and Config.LOBBY_TIME_STUDIO or Config.LOBBY_TIME
 	State.set("LobbyEnd", now() + t)
@@ -232,6 +245,19 @@ local function ending(won: boolean)
 	end
 end
 
+-- after the ending, everyone goes back to the lobby (a public server of this place)
+local function backToLobby(list: { Player })
+	if not Rounds.reserved or RunService:IsStudio() or #list == 0 then
+		return
+	end
+	local ok, err = pcall(function()
+		TeleportService:TeleportAsync(game.PlaceId, list)
+	end)
+	if not ok then
+		warn("[SKIN] could not send players back to the lobby:", err)
+	end
+end
+
 function Rounds.run()
 	while true do
 		lobby()
@@ -248,12 +274,29 @@ function Rounds.run()
 			end
 		end
 		ending(won)
+		if Rounds.reserved and not RunService:IsStudio() then
+			State.set("Phase", "Leaving")
+			backToLobby(Players:GetPlayers())
+			-- whoever could not be sent back plays the tape again
+			task.wait(15)
+			expected = 0
+		end
 	end
 end
 
 -- ------------------------------------------------------------------ players
 
 function Rounds.playerAdded(p: Player)
+	if firstArrival == 0 then
+		firstArrival = os.clock()
+	end
+	local okData, join = pcall(function()
+		return p:GetJoinData()
+	end)
+	local data = okData and type(join) == "table" and join.TeleportData
+	if type(data) == "table" and type(data.skinParty) == "table" then
+		expected = math.max(expected, #data.skinParty)
+	end
 	State.setLife(p, "Waiting")
 	p:SetAttribute("Carrying", false)
 	p:SetAttribute("Carried", false)
@@ -316,6 +359,9 @@ function Rounds.init()
 		if type(cmd) == "string" then
 			Rounds.debug(p, cmd)
 		end
+	end)
+	Net.get("ToLobby").OnServerEvent:Connect(function(p)
+		backToLobby({ p })
 	end)
 	Net.get("Flashlight").OnServerEvent:Connect(function(p, on)
 		local c = p.Character

@@ -30,6 +30,7 @@ local glitch = 0 -- extra, decays
 local shakeAmt = 0
 local rewinding = 0
 local OSD_FONT = Enum.Font.Arcade
+local menuSince = os.clock()
 local WHITE = Color3.fromRGB(236, 236, 230)
 
 local function label(name: string, pos: UDim2, anchor: Vector2, align: Enum.TextXAlignment): TextLabel
@@ -203,6 +204,10 @@ local function clockText(): string
 		return string.format("%02d:%02d", h, m)
 	elseif phase == "Dawn" or phase == "Ending" then
 		return "06:00"
+	elseif phase == "Menu" then
+		-- the tape counter, running since you sat down
+		local t = math.floor(os.clock() - menuSince)
+		return string.format("%d:%02d:%02d", t // 3600, (t // 60) % 60, t % 60)
 	end
 	return "--:--"
 end
@@ -210,7 +215,7 @@ end
 local function updateOsd(t: number)
 	local phase = state:GetAttribute("Phase")
 	local night = state:GetAttribute("Night") or 0
-	if rewinding > 0 then
+	if rewinding > 0 or phase == "Leaving" then
 		osd.Mode.Text = "◀◀ REW"
 	elseif phase == "Lobby" then
 		osd.Mode.Text = (math.floor(t * 1.4) % 2 == 0) and Strings.get("pause") or ""

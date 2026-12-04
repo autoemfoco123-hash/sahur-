@@ -47,6 +47,9 @@
       },
       "Map": {
         "$path": "assets/Map.rbxm"
+      },
+      "Menu": {
+        "$path": "assets/Menu.rbxm"
       }
     },
     "Lighting": {
@@ -64,6 +67,12 @@
       "$className": "SoundService",
       "$properties": {
         "RespectFilteringEnabled": true
+      }
+    },
+    "ReplicatedFirst": {
+      "$className": "ReplicatedFirst",
+      "Loading": {
+        "$path": "src/first/Loading.client.luau"
       }
     }
   }

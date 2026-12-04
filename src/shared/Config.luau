@@ -12,8 +12,13 @@ local Config = {
 	NIGHT_LENGTH = 210, -- seconds from 22:00 to 06:00
 	START_HOUR = 22,
 	END_HOUR = 30, -- 06:00 the next morning
-	LOBBY_TIME = 25,
+	LOBBY_TIME = 10, -- in the house, after the whole tape has arrived
 	LOBBY_TIME_STUDIO = 6,
+	PARTY_WAIT = 30, -- longest wait for the rest of the tape to arrive in the house
+
+	-- the lobby (menu)
+	MAX_PARTY = 8, -- tapes can be for 1 to this many people
+	PARTY_COUNTDOWN = 6, -- seconds between a tape filling up and leaving
 	INTERMISSION = 14,
 	MIN_PLAYERS = 1,
 

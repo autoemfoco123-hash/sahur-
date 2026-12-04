@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Net = require(ReplicatedStorage.Shared.Net)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Sound = require(script.Parent.Sound)
 local Vhs = require(script.Parent.Vhs)
@@ -39,6 +40,7 @@ local flashBtn: TextButton
 local flashHint: TextLabel
 local credits: Frame
 local creditsText: TextLabel
+local lobbyBtn: TextButton
 
 local FONT = Enum.Font.Arcade
 local BODY = Enum.Font.Code
@@ -238,6 +240,16 @@ local function build()
 	creditsText = text(credits, "Text", UDim2.new(0.8, 0, 0.4, 0), UDim2.new(0.1, 0, 0.3, 0), FONT, 56)
 	creditsText.ZIndex = 46
 
+	-- back to the lobby (only in a tape's own server)
+	lobbyBtn = button(gui, "ToLobby", Strings.get("h_to_lobby"), UDim2.new(0, 210, 0, 44), UDim2.new(0.86, 0, 0.17, 0))
+	lobbyBtn.Visible = false
+	lobbyBtn.ZIndex = 50
+	lobbyBtn.Activated:Connect(function()
+		lobbyBtn.Visible = false
+		Hud.notice(Strings.get("h_leaving"))
+		Net.get("ToLobby"):FireServer()
+	end)
+
 	if RunService:IsStudio() and Config.DEBUG_KEYS then
 		local d = text(gui, "Debug", UDim2.new(0.9, 0, 0.025, 0), UDim2.new(0.05, 0, 0.965, 0), BODY, 14)
 		d.TextXAlignment = Enum.TextXAlignment.Left
@@ -359,6 +371,9 @@ local function refreshStatus()
 	struggle.Visible = carried
 	local alive = life == "Inside" or life == "Outside"
 	flashBtn.Visible = touch and alive
+	lobbyBtn.Visible = state:GetAttribute("Reserved") == true
+		and (life == "Taken" or life == "Waiting" or phase == "Ending")
+		and phase ~= "Leaving"
 	flashHint.Visible = not touch and alive and phase == "Night"
 end
 

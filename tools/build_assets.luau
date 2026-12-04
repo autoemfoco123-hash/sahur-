@@ -24,3 +24,9 @@ if ok and map then
 elseif not ok then
 	print("map:", map)
 end
+
+local menu = require("./menu")
+local mm = menu.build()
+fs.writeFile("assets/Menu.rbxm", lib.roblox.serializeModel({ mm }))
+local mp, ml = export.dump({ mm }, out .. "/menu.json")
+print("menu parts", mp, "lights", ml)

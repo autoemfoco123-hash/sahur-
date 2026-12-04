@@ -1,4 +1,4 @@
--- SKIN — client entry point.
+-- SKIN — client entry point. In the lobby it runs the menu; in a tape's own server, the game.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -7,6 +7,7 @@ local Strings = require(ReplicatedStorage.Shared.Strings)
 local Sound = require(script.Parent.Sound)
 local Occupant = require(script.Parent.Occupant)
 local Vhs = require(script.Parent.Vhs)
+local Menu = require(script.Parent.Menu)
 local Hud = require(script.Parent.Hud)
 local Tv = require(script.Parent.Tv)
 local Effects = require(script.Parent.Effects)
@@ -14,15 +15,12 @@ local Scares = require(script.Parent.Scares)
 local Controls = require(script.Parent.Controls)
 
 local state = ReplicatedStorage:WaitForChild("SkinState") :: Folder
-local map = Workspace:WaitForChild("Map") :: Model
+while (state:GetAttribute("Mode") or "") == "" do
+	state:GetAttributeChangedSignal("Mode"):Wait()
+end
 Net.folder()
 
 Vhs.init(state)
-Hud.init(state)
-Tv.init(state, map)
-Effects.init(state, map)
-Scares.init(state, map)
-Controls.init(state)
 task.spawn(Occupant.init)
 
 local IMPORTANT = {
@@ -43,6 +41,8 @@ local GLITCH = {
 	scream = 0.4,
 }
 
+local playing = false
+
 Net.get("Sfx").OnClientEvent:Connect(function(name, where, volume, pitch)
 	if type(name) ~= "string" then
 		return
@@ -54,27 +54,56 @@ Net.get("Sfx").OnClientEvent:Connect(function(name, where, volume, pitch)
 	end
 end)
 
-Net.get("Broadcast").OnClientEvent:Connect(function(lines)
-	if type(lines) == "table" then
-		Tv.show(lines)
-		Hud.captions(lines)
-	end
-end)
-
 Net.get("Notice").OnClientEvent:Connect(function(key, args)
 	if type(key) ~= "string" then
 		return
 	end
 	local list = type(args) == "table" and args or {}
-	Hud.notice(Strings.get(key, table.unpack(list)), IMPORTANT[key] == true)
-end)
-
-Net.get("Scare").OnClientEvent:Connect(function(kind, data)
-	if type(kind) == "string" then
-		Scares.handle(kind, data)
+	local text = Strings.get(key, table.unpack(list))
+	if playing then
+		Hud.notice(text, IMPORTANT[key] == true)
+	elseif Menu.isOpen() then
+		Menu.notice(text)
 	end
 end)
 
-Net.get("Giant").OnClientEvent:Connect(function(index)
-	Scares.giant(type(index) == "number" and index or nil)
-end)
+local function startGame()
+	if playing then
+		return
+	end
+	playing = true
+	Menu.close()
+	local map = Workspace:WaitForChild("Map") :: Model
+	Hud.init(state)
+	Tv.init(state, map)
+	Effects.init(state, map)
+	Scares.init(state, map)
+	Controls.init(state)
+
+	Net.get("Broadcast").OnClientEvent:Connect(function(lines)
+		if type(lines) == "table" then
+			Tv.show(lines)
+			Hud.captions(lines)
+		end
+	end)
+	Net.get("Scare").OnClientEvent:Connect(function(kind, data)
+		if type(kind) == "string" then
+			Scares.handle(kind, data)
+		end
+	end)
+	Net.get("Giant").OnClientEvent:Connect(function(index)
+		Scares.giant(type(index) == "number" and index or nil)
+	end)
+end
+
+if state:GetAttribute("Mode") == "Game" then
+	startGame()
+else
+	Menu.init(state)
+	-- in Studio the tape starts in this same server
+	state:GetAttributeChangedSignal("Mode"):Connect(function()
+		if state:GetAttribute("Mode") == "Game" then
+			startGame()
+		end
+	end)
+end
