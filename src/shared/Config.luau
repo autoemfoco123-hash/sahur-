@@ -1,0 +1,53 @@
+-- Everything you might want to tune lives here.
+local Config = {
+	-- Upload sounds/skin_sounds.ogg to Roblox (Creator Hub > Audio) and paste its id here.
+	-- 0 = no sound (the game still runs).
+	SOUND_ID = 0,
+
+	-- If the Occupant looks inside out, or its skin looks scrambled, flip these (see README).
+	MESH_FLIP_WINDING = false,
+	MESH_FLIP_V = false,
+
+	NIGHTS = 5,
+	NIGHT_LENGTH = 210, -- seconds from 22:00 to 06:00
+	START_HOUR = 22,
+	END_HOUR = 30, -- 06:00 the next morning
+	LOBBY_TIME = 25,
+	LOBBY_TIME_STUDIO = 6,
+	INTERMISSION = 14,
+	MIN_PLAYERS = 1,
+
+	WALK_SPEED = 13,
+	CARRY_SPEED = 9,
+	HUNT_SPEED = 17,
+
+	-- per night (index = night)
+	COPY_FIRST = { 22, 18, 15, 12, 10 }, -- seconds into the night before the first knock
+	COPY_INTERVAL = { 62, 52, 44, 38, 32 },
+	MAX_COPIES = { 1, 2, 2, 3, 3 },
+	COPY_DEADLINE = { 95, 85, 80, 72, 65 }, -- seconds inside before it takes someone
+	ALONE_TAKE = { 9, 8, 7, 6, 6 }, -- seconds alone with a copy before it takes you
+	GIANT_STEP = { 9, 8, 7, 6, 5.5 }, -- seconds between lamps
+	POWER_CHANCE = { 0, 0.35, 0.5, 0.6, 0.7 }, -- chance per minute
+	ANTENNA_CHANCE = { 0, 0.3, 0.4, 0.5, 0.55 },
+	REPLACE_FROM_NIGHT = 4,
+	REPLACE_INTERVAL = { 40, 60 },
+
+	ALONE_RADIUS = 8,
+	ALONE_OTHERS = 22,
+	KNOCK_WAIT = 30, -- a copy waits this long at the door before finding another way in
+	DOOR_OPEN_TIME = 4,
+	STRUGGLE_PRESSES = 28,
+	COPY_BREAK_FREE = { 9, 14 },
+
+	-- the house's interior (inside / outside test), in studs
+	INSIDE_MIN = Vector3.new(-58, -3, -28),
+	INSIDE_MAX = Vector3.new(36, 15, 16),
+
+	TELLS = { "shadow", "silent", "stare", "name", "tall", "flicker" },
+
+	-- Studio only: number keys and letters for testing (see README)
+	DEBUG_KEYS = true,
+}
+
+return Config

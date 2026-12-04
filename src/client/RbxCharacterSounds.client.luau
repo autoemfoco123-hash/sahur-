@@ -1,0 +1,2 @@
+-- Replaces Roblox's default character sounds: every footstep in SKIN (players and copies alike)
+-- is played by Effects.luau, so that on the "silent" night only the copies are quiet.
