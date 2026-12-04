@@ -265,6 +265,14 @@ function House.init(m: Model)
 		lastKnock = os.clock()
 		State.sfx("knock", hinge, 1)
 		State.notice(State.humans("Inside"), "h_knock")
+		-- nobody inside to open it (alone, or everyone is out): it gives way
+		if #State.humans("Inside") == 0 then
+			task.delay(0.8, function()
+				if #State.humans("Inside") == 0 then
+					House.openDoor()
+				end
+			end)
+		end
 		if House.onKnockPrompt then
 			House.onKnockPrompt(player)
 		end

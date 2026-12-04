@@ -12,6 +12,7 @@ local House = require(script.Parent.House)
 local Copies = require(script.Parent.Copies)
 local Grab = require(script.Parent.Grab)
 local Giant = require(script.Parent.Giant)
+local Hunter = require(script.Parent.Hunter)
 local Characters = require(script.Parent.Characters)
 
 local Rounds = {}
@@ -129,6 +130,7 @@ local function lobby()
 	Copies.endNight()
 	Copies.clearAll(false)
 	Giant.reset()
+	Hunter.reset()
 	House.reset()
 	everyoneInside()
 	-- wait for the whole tape to arrive (or for the stragglers to give up)
@@ -168,6 +170,7 @@ local function playNight(night: number): boolean
 	Copies.endNight()
 	Copies.clearAll(false)
 	Giant.reset()
+	Hunter.reset()
 	House.reset()
 	local tell = pickTell()
 	State.set("Tell", tell)
@@ -199,7 +202,7 @@ local function playNight(night: number): boolean
 		trackDoorway()
 		Copies.update(dt)
 		Grab.update()
-		Giant.update()
+		Hunter.update()
 		randomEvents(night, dt)
 		if #State.humans() == 0 then
 			Copies.endNight()
@@ -216,6 +219,7 @@ local function playNight(night: number): boolean
 	end
 	Copies.clearAll(true)
 	Giant.reset()
+	Hunter.reset()
 	House.setPower(true)
 	House.broadcast({ { "tv_dawn" } }, false)
 	return true
@@ -231,6 +235,7 @@ local function ending(won: boolean)
 	Copies.endNight()
 	Copies.clearAll(won)
 	Giant.reset()
+	Hunter.reset()
 	State.set("Result", won and "won" or "failed")
 	State.set("Phase", "Ending")
 	if won then
@@ -378,7 +383,7 @@ function Rounds.debug(p: Player, cmd: string)
 			c:PivotTo(State.outsideSpot() * CFrame.new(0, 0.5, 5))
 		end
 	elseif cmd == "G" then
-		Giant.stepNow()
+		Hunter.startNow()
 	elseif cmd == "R" then
 		local cf = State.outsideSpot() * CFrame.new(0, -2.5, 4)
 		Net.get("Scare"):FireAllClients("reveal", cf)
@@ -389,6 +394,9 @@ end
 function Rounds.init()
 	Copies.onTake = Rounds.take
 	Giant.onTake = function(p)
+		Rounds.take(p, nil)
+	end
+	Hunter.onTake = function(p)
 		Rounds.take(p, nil)
 	end
 	Net.get("Debug").OnServerEvent:Connect(function(p, cmd)

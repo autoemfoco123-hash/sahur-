@@ -64,7 +64,10 @@ Depois do final, ou para quem foi levado e está só assistindo, aparece o botã
 - Quem é agarrado **se debate** (aperte **ESPAÇO** rápido, ou toque na tela no celular) para se soltar.
 - **Nunca fique sozinho com ninguém.** Uma cópia sozinha com você leva você.
 - Se ninguém abrir a porta, a cópia quebra uma janela e entra assim mesmo.
-- Lá fora, **não olhe para os postes**. O Ocupante, gigante, aparece no poste mais longe e chega um poste mais perto a cada vez que as luzes piscam. Quando ele chega na casa, quem ainda está lá fora some.
+- **Lá fora, ele corre atrás de você.** Se você sair da casa de noite, o Ocupante aparece no escuro, atrás de você, longe da casa. Ele fica parado olhando por um instante, grita e dispara na sua direção, mais rápido do que você anda. A única saída é **correr de volta para a porta**.
+  - Dentro da casa ele não entra: para na porta da frente, esmurra a porta e vai embora.
+  - Se você estiver sozinho lá fora e não houver ninguém dentro para abrir, a porta cede quando você bate.
+  - Se ele te alcançar, ele te pega: **o rosto dele enche a tela**, ele avança contra a câmera, te levanta e te rasga. Depois você acorda num quarto escuro, de frente para **você mesmo**, que diz "AGORA EU SOU VOCÊ." e pula na sua cara.
 - **A energia cai:** o quadro de luz fica na garagem.
 - **A TV perde o sinal:** a antena fica no jardim da frente. Sem TV, não tem contagem.
 - A partir da **noite 4**, quem fica sozinho pode ser trocado por uma cópia sem perceber.
@@ -94,7 +97,7 @@ O som também mudou:
 - **Cada cômodo tem seu eco:** o banheiro ecoa, o corredor é comprido, a garagem é de pedra e lá fora é aberto.
 - **A casa faz barulho de noite:** a madeira estala, um cano bate, o vento empurra as janelas. A geladeira zumbe até a energia cair.
 - **O seu corpo:** você ouve os seus passos, a roupa roçando e, às vezes, o piso rangendo. A respiração é calma e fica ofegante quando a coisa aperta. O coração aparece quando dá medo de verdade, e com muito medo o mundo fica abafado e a visão treme.
-- O medo só reage ao que você pode saber: estar lá fora, olhar para o gigante, ser carregado, o escuro, a hora da noite e os sustos que você acabou de ver. Ele **nunca** reage a uma cópia que você ainda não descobriu.
+- O medo só reage ao que você pode saber: estar lá fora, o Ocupante correndo atrás de você, ser carregado, o escuro, a hora da noite e os sustos que você acabou de ver. Ele **nunca** reage a uma cópia que você ainda não descobriu.
 
 O jogo aparece em português ou em inglês, conforme o idioma do Roblox de cada jogador.
 
@@ -134,7 +137,7 @@ Todos os sons do jogo estão num único arquivo, **`sounds/skin_sounds.ogg`** (3
 3. Abra **ReplicatedStorage → Shared → Config** e troque `SOUND_ID = 0` pelo número, por exemplo `SOUND_ID = 123456789`.
 4. Publique de novo.
 
-Com `SOUND_ID = 0` o jogo funciona, mas fica sem som (só os passos usam um som padrão do Roblox).
+Com `SOUND_ID = 0` o jogo funciona, mas fica quase sem som: só os passos e as pancadas do susto usam sons padrão do Roblox. **O grito do Ocupante no susto só toca com o arquivo enviado.**
 
 ### 4. Questionário de maturidade
 
@@ -199,12 +202,12 @@ Dentro da casa, a primeira noite começa em 6 segundos. Existem teclas de teste 
 | N | termina a noite |
 | C | uma cópia bate na porta |
 | V | uma cópia aparece dentro da casa |
-| J | o susto de quem é pego (tela vermelha) |
+| J | o susto de quem é pego (o Ocupante na sua cara) |
 | K | uma cópia sua é rasgada na sua frente (o que os outros veem) |
 | P | liga/desliga a energia |
 | Q | derruba/arruma a antena |
 | O | te joga para fora |
-| G | o gigante anda um poste |
+| G | o Ocupante aparece e corre atrás de quem está lá fora |
 | R | a revelação na porta |
 
 Para desligar essas teclas, mude `DEBUG_KEYS = false` no Config.
@@ -218,7 +221,8 @@ Tudo o que dá para ajustar está em **ReplicatedStorage → Shared → Config**
 - tamanho máximo das fitas (`MAX_PARTY`), contagem antes de uma fita cheia começar (`PARTY_COUNTDOWN`) e quanto a casa espera a fita chegar (`PARTY_WAIT`);
 - duração da noite (`NIGHT_LENGTH`) e número de noites;
 - quando as cópias chegam, quantas podem existir e quanto tempo esperam;
-- velocidade do gigante, e chance de cair a energia e a antena;
+- o Ocupante lá fora: a que distância aparece (`HUNTER_DISTANCE`), quanto tempo fica parado antes de correr (`HUNTER_WARN`), a velocidade (`HUNTER_SPEED`) e a distância em que te pega (`HUNTER_CATCH`);
+- chance de cair a energia e a antena;
 - o rasgo com sangue quando alguém é levado (`GORE`);
 - primeira pessoa: campo de visão (`FOV`, padrão 75), quanto a cabeça balança (`HEAD_BOB`: 1 normal, 0.5 metade, 0 parada) e se você vê o próprio corpo (`SHOW_BODY`).
 
@@ -237,7 +241,7 @@ O projeto usa **Rojo 7**: `default.project.json` monta o lugar a partir das past
 
 | Pasta | O que tem |
 |---|---|
-| `src/server` | lobby e fitas (`Lobby`), rodadas, cópias, agarrar e jogar pra fora, porta, gigante, energia e antena |
+| `src/server` | lobby e fitas (`Lobby`), rodadas, cópias, agarrar e jogar pra fora, porta, o Ocupante que corre lá fora (`Hunter`), energia e antena |
 | `src/client` | menu (`Menu`: o corredor; `MenuUi`: as telas), textos do videocassete (`Vhs`), HUD, TV, sustos (`Scares`; o rasgo visto pelos outros em `Gore`), primeira pessoa (`FirstPerson`), som com paredes e eco (`Sound`, `Ears`), lanterna, passos, espectador |
 | `src/first` | a tela de carregamento (fita "PLAY") |
 | `src/shared` | Config, textos em PT/EN, mapa dos sons e dados do Ocupante |

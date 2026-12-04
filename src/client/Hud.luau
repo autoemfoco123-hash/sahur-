@@ -405,7 +405,13 @@ local function onLife()
 	local life = player:GetAttribute("Life")
 	refreshStatus()
 	if life == "Taken" then
-		task.delay(1.4, function()
+		task.spawn(function()
+			-- the card comes after the jumpscare, on its black (never on top of it)
+			local t0 = os.clock()
+			task.wait(0.3)
+			while player:GetAttribute("Jumpscare") and os.clock() - t0 < 9 do
+				task.wait(0.05)
+			end
 			if player:GetAttribute("Life") ~= "Taken" then
 				return
 			end

@@ -23,6 +23,9 @@ local Config = {
 	MIN_PLAYERS = 1,
 
 	WALK_SPEED = 13,
+	HUNTER_DISTANCE = 55, -- how far behind you it shows up, outside
+	HUNTER_CATCH = 3.6, -- this close, it has you
+	HUNTER_SIZE = 1.15,
 	CARRY_SPEED = 9,
 	HUNT_SPEED = 17,
 
@@ -32,7 +35,10 @@ local Config = {
 	MAX_COPIES = { 1, 2, 2, 3, 3 },
 	COPY_DEADLINE = { 95, 85, 80, 72, 65 }, -- seconds inside before it takes someone
 	ALONE_TAKE = { 9, 8, 7, 6, 6 }, -- seconds alone with a copy before it takes you
-	GIANT_STEP = { 9, 8, 7, 6, 5.5 }, -- seconds between lamps
+	GIANT_STEP = { 9, 8, 7, 6, 5.5 }, -- (old outside threat, not used any more)
+	-- outside it runs at you (see server/Hunter)
+	HUNTER_WARN = { 3.2, 2.8, 2.4, 2.1, 1.8 }, -- seconds it stands still before it runs
+	HUNTER_SPEED = { 17, 18, 19, 20, 21 }, -- studs per second (you walk at WALK_SPEED)
 	POWER_CHANCE = { 0, 0.35, 0.5, 0.6, 0.7 }, -- chance per minute
 	ANTENNA_CHANCE = { 0, 0.3, 0.4, 0.5, 0.55 },
 	REPLACE_FROM_NIGHT = 4,

@@ -1,12 +1,15 @@
--- What the Occupant does on screen: unfolding when a copy is thrown out, standing under the
--- street lamps, and what it does when it takes you (see Gore for what the others see).
+-- What the Occupant does on screen: unfolding when a copy is thrown out, running at you when
+-- you are outside, and what it does when it takes you (see Gore for what the others see).
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Strings = require(ReplicatedStorage.Shared.Strings)
 local Occupant = require(script.Parent.Occupant)
 local Gore = require(script.Parent.Gore)
 local Ears = require(script.Parent.Ears)
@@ -188,7 +191,132 @@ function Scares.giantIndex(): number?
 	return giantIndex
 end
 
+-- ------------------------------------------------------------------ the one that runs (outside)
+
+-- The server moves an invisible part (server/Hunter); here it gets a body: stop motion, leaning
+-- into the run, its steps hammering the ground, a red glow so you can see it coming.
+local hunterHideUntil = 0
+
+local function hunterLoop(p: BasePart)
+	Occupant.waitReady(3)
+	if not p.Parent then
+		return
+	end
+	local size = p:GetAttribute("Size") or 1.15
+	local m = Occupant.new("Stand", size, p.CFrame)
+	m.Name = "Hunter"
+	m.Parent = folder
+	local head = m:FindFirstChild("Head") or m.PrimaryPart
+	local glow = head and dimLight(head, Color3.fromRGB(255, 60, 40), 1.4, 16 * size) or nil
+	local breathing = Sound.loopAt("breath_fast", p, 1.3)
+	local lastSnap, lastStep, steps = 0, 0, 0
+	local lastMode = ""
+	local visible = true
+	while p.Parent and m.Parent do
+		local dt = RunService.RenderStepped:Wait()
+		if not p.Parent then
+			break
+		end
+		local t = os.clock()
+		local mode = p:GetAttribute("Mode") or "warn"
+		local me = player:GetAttribute("Life") == "Outside"
+		if mode ~= lastMode then
+			lastMode = mode
+			if mode == "run" then
+				Occupant.setPose(m, "Reach")
+				Effects.flickerAll(0.8)
+				if me then
+					Ears.spike(0.8)
+					Vhs.shake(0.7)
+				end
+			elseif mode == "warn" then
+				Occupant.setPose(m, "Stand")
+				Effects.flickerAll(1.4)
+				if me then
+					Ears.spike(0.55)
+				end
+			elseif mode == "door" then
+				Occupant.setPose(m, "Reach")
+				Vhs.shake(0.8)
+			end
+		end
+
+		local hide = t < hunterHideUntil or mode == "feed"
+		if hide == visible then
+			visible = not hide
+			setVisible(m, visible)
+		end
+
+		-- stop motion: its picture only changes every few frames, in jumps
+		local interval = mode == "run" and 0.07 or 0.13
+		if t - lastSnap > interval then
+			lastSnap = t
+			local bob, lean = 0, 0
+			if mode == "run" then
+				-- bent forward, the whole body bouncing with each stride
+				bob = math.abs(math.sin(t * 14)) * 0.7 * size
+				lean = -0.42
+			elseif mode == "door" then
+				lean = -0.25
+				bob = rng:NextNumber(0, 0.4)
+			end
+			local cf = p.CFrame
+				* CFrame.new(rng:NextNumber(-0.18, 0.18), bob, 0)
+				* CFrame.Angles(lean, rng:NextNumber(-0.1, 0.1), rng:NextNumber(-0.12, 0.12))
+			Occupant.place(m, cf)
+			twitch(m, mode == "warn" and 0.2 or 0.45)
+			if glow then
+				glow.Brightness = mode == "run" and rng:NextNumber(1, 2.8) or rng:NextNumber(0.8, 1.6)
+			end
+		end
+
+		-- far too many steps, far too fast
+		if mode == "run" and t - lastStep > 0.11 then
+			lastStep = t
+			steps += 1
+			Sound.play("step_grass_" .. (steps % 2), p, 1.6, rng:NextNumber(0.7, 0.86))
+		elseif mode == "door" and t - lastStep > 0.32 then
+			lastStep = t
+			Sound.play("door_slam", p, 0.8, rng:NextNumber(0.8, 1))
+		end
+
+		-- the closer it gets, the worse you feel
+		if me and visible then
+			local d = distanceTo(p.Position + Vector3.new(0, 4, 0))
+			local near = math.clamp(1 - d / 70, 0, 1)
+			Ears.spike(0.3 + near * 0.6)
+			if mode == "run" then
+				Vhs.shake(near * near)
+				if near > 0.65 and rng:NextNumber() < dt * 4 then
+					Effects.flickerTorch(0.25)
+				end
+			end
+		end
+	end
+	if breathing then
+		breathing:Destroy()
+	end
+	m:Destroy()
+end
+
+local function watchHunter()
+	local function added(c: Instance)
+		if c.Name == "SkinHunter" and c:IsA("BasePart") then
+			task.spawn(hunterLoop, c)
+		end
+	end
+	Workspace.ChildAdded:Connect(added)
+	local existing = Workspace:FindFirstChild("SkinHunter")
+	if existing then
+		added(existing)
+	end
+end
+
 -- ------------------------------------------------------------------ being taken
+
+local subliminal: Frame
+local subliminalText: TextLabel
+local caption: TextLabel
 
 -- blood running down the lens and a few splashes on it
 local function bleed()
@@ -227,127 +355,433 @@ local function bleed()
 	end
 end
 
--- what the one being taken sees: it grabs you, lifts you, pulls, and you tear. Red, then black.
+-- jumpscare sounds go straight to your ears (not muffled by fear like the world's)
+local function loud(name: string, volume: number, pitch: number?)
+	Sound.own(name, volume, pitch)
+end
+
+-- without the uploaded sound file the scare would be silent: these few are built into every
+-- Roblox client, pitched down into something ugly
+local BUILT_IN = {
+	slam = { "rbxasset://sounds/Rocket shot.wav", 0.3, 3 },
+	crunch = { "rbxasset://sounds/glassbreak.wav", 0.42, 2.5 },
+	wet = { "rbxasset://sounds/splat.wav", 0.55, 2.5 },
+	whoosh = { "rbxasset://sounds/swoosh.wav", 0.5, 2 },
+}
+local function bang(kind: string)
+	if Sound.enabled() then
+		return
+	end
+	local spec = BUILT_IN[kind]
+	if not spec then
+		return
+	end
+	local s = Instance.new("Sound")
+	s.SoundId = spec[1]
+	s.PlaybackSpeed = spec[2]
+	s.Volume = spec[3]
+	s.Parent = SoundService
+	s:Play()
+	Debris:AddItem(s, 6)
+end
+
+-- a copy of your own body, taken before the server removes it (it is wearing you now)
+local function cloneSelf(): Model?
+	local c = player.Character
+	if not c then
+		return nil
+	end
+	local ok, copy = pcall(function()
+		local was = c.Archivable
+		c.Archivable = true
+		local d = c:Clone()
+		c.Archivable = was
+		return d
+	end)
+	if not ok or not copy then
+		return nil
+	end
+	local d = copy :: Model
+	for _, x in d:GetDescendants() do
+		if x:IsA("LuaSourceContainer") or x:IsA("Sound") or x:IsA("Light") or x:IsA("ProximityPrompt") then
+			x:Destroy()
+		elseif x:IsA("BasePart") then
+			x.LocalTransparencyModifier = 0
+			x.CanCollide = false
+			x.CanQuery = false
+			x.CanTouch = false
+			x.Anchored = x.Name == "HumanoidRootPart"
+		end
+	end
+	local hum = d:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		hum.PlatformStand = true
+	end
+	d.Name = "YourDouble"
+	return d
+end
+
+-- a small black room far above the map, where nothing else can be seen
+local VOID = CFrame.new(0, 1800, 0)
+local function voidRoom(parent: Instance): Folder
+	local f = Instance.new("Folder")
+	f.Name = "Void"
+	local function wall(size: Vector3, offset: Vector3, color: Color3)
+		local w = Instance.new("Part")
+		w.Anchored = true
+		w.CanCollide = false
+		w.CanQuery = false
+		w.CanTouch = false
+		w.CastShadow = false
+		w.Size = size
+		w.CFrame = VOID * CFrame.new(offset)
+		w.Color = color
+		w.Material = Enum.Material.SmoothPlastic
+		w.Parent = f
+	end
+	local black = Color3.new(0, 0, 0)
+	wall(Vector3.new(40, 1, 40), Vector3.new(0, -0.5, 0), Color3.fromRGB(26, 20, 20))
+	wall(Vector3.new(40, 1, 40), Vector3.new(0, 16, 0), black)
+	wall(Vector3.new(1, 17, 40), Vector3.new(-20, 7.5, 0), black)
+	wall(Vector3.new(1, 17, 40), Vector3.new(20, 7.5, 0), black)
+	wall(Vector3.new(40, 17, 1), Vector3.new(0, 7.5, -20), black)
+	wall(Vector3.new(40, 17, 1), Vector3.new(0, 7.5, 20), black)
+	f.Parent = parent
+	return f
+end
+
+local function lightRig(parent: Instance, color: Color3, range: number): (Part, PointLight)
+	local p = Instance.new("Part")
+	p.Name = "Rig"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Transparency = 1
+	p.Size = Vector3.new(0.2, 0.2, 0.2)
+	p.Parent = parent
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = range
+	l.Brightness = 0
+	l.Shadows = false
+	l.Parent = p
+	return p, l
+end
+
+local function setNeck(model: Model, tilt: CFrame)
+	for _, j in model:GetDescendants() do
+		if j:IsA("Motor6D") and j.Name == "Neck" then
+			local base = j:GetAttribute("BaseC0") or j.C0
+			j:SetAttribute("BaseC0", base)
+			j.C0 = (base :: CFrame) * tilt
+		end
+	end
+end
+
+local function flashText(text: string)
+	subliminalText.Text = text
+	subliminal.Visible = true
+end
+
+-- What the one being taken sees. About four seconds, then black:
+--   it is there, its face in yours, jerking like stop motion, the picture cutting to black;
+--   it lunges into the lens; it lifts you and tears you; red, falling, black;
+--   then, in the dark, someone wearing your body looks at you, and runs at you.
+local function runJumpscare(_data: any, keep: { any })
+	local gore = Config.GORE ~= false
+	local cam = Workspace.CurrentCamera
+	local double = cloneSelf()
+	if double then
+		table.insert(keep, double)
+	end
+	Occupant.waitReady(1)
+	hunterHideUntil = os.clock() + 6
+
+	cam.CameraType = Enum.CameraType.Scriptable
+	local base = cam.CFrame
+	local fov0 = cam.FieldOfView
+	local m = Occupant.new("Reach", 1, base)
+	m.Parent = folder
+	table.insert(keep, m)
+	local lens, lensLight = lightRig(folder, Color3.fromRGB(235, 230, 255), 9)
+	local under, underLight = lightRig(folder, Color3.fromRGB(255, 30, 20), 10)
+	table.insert(keep, lens)
+	table.insert(keep, under)
+
+	-- its face, `dist` studs in front of the lens
+	local function put(view: CFrame, dist: number, jx: number, jy: number, roll: number)
+		local target = view.Position + view.LookVector * dist + view.RightVector * jx + view.UpVector * jy
+		local rot = CFrame.lookAt(target, target - view.LookVector, view.UpVector).Rotation * CFrame.Angles(0, 0, roll)
+		Occupant.place(m, CFrame.new(target) * rot)
+		local fp = Occupant.facePosition(m)
+		Occupant.place(m, CFrame.new(target + (target - fp)) * rot)
+		lens.CFrame = CFrame.new(view.Position + view.LookVector * 0.2)
+		under.CFrame = CFrame.new(target - view.UpVector * 1.3 + view.LookVector * -0.3)
+	end
+	local function shaken(view: CFrame, amount: number): CFrame
+		return view
+			* CFrame.new(rng:NextNumber(-amount, amount) * 0.1, rng:NextNumber(-amount, amount) * 0.1, 0)
+			* CFrame.Angles(rng:NextNumber(-amount, amount) * 0.03, rng:NextNumber(-amount, amount) * 0.03, rng:NextNumber(-amount, amount) * 0.05)
+	end
+
+	local name = string.upper(player.DisplayName ~= "" and player.DisplayName or player.Name)
+	local function frame(): number
+		return RunService.RenderStepped:Wait()
+	end
+
+	-- 1. it is right there. White, then its face.
+	loud("scream", 2.2)
+	loud("stinger", 1.6)
+	loud("grab", 1.4)
+	bang("slam")
+	bang("crunch")
+	Ears.spike(0.9)
+	flash.Visible = true
+	flash.BackgroundColor3 = Color3.new(1, 1, 1)
+	flash.BackgroundTransparency = 0
+	local t0 = os.clock()
+	local nextSnap = 0.08 -- the white flash first
+	local dist, jx, jy, roll = 1.3, 0, 0, 0
+	local cut = false
+	local flashed1, flashed2 = false, false
+	local subUntil = 0
+	twitch(m, 0.55)
+	while true do
+		local t = os.clock() - t0
+		if t > 1.15 then
+			break
+		end
+		if t >= nextSnap then
+			-- a new "frame" of it: closer, the head somewhere else; sometimes the tape drops out
+			nextSnap = t + rng:NextNumber(0.05, 0.11)
+			dist = math.max(0.72, 1.3 - t * 0.55 + rng:NextNumber(-0.05, 0.05))
+			jx, jy = rng:NextNumber(-0.08, 0.08), rng:NextNumber(-0.08, 0.08)
+			roll = rng:NextNumber(-0.25, 0.25)
+			twitch(m, 0.55)
+			cut = t > 0.15 and rng:NextNumber() < 0.22
+			flash.BackgroundColor3 = Color3.new(0, 0, 0)
+			flash.BackgroundTransparency = cut and 0 or 1
+			lensLight.Brightness = rng:NextNumber(2.5, 6)
+			underLight.Brightness = rng:NextNumber(4, 10)
+			if rng:NextNumber() < 0.35 then
+				bang("crunch")
+			end
+		end
+		-- your name, and what it wants, for a few frames each
+		if t > 0.42 and not flashed1 then
+			flashed1 = true
+			flashText(name)
+			subUntil = t + 0.07
+		elseif t > 0.86 and not flashed2 then
+			flashed2 = true
+			flashText(Strings.get("j_skin"))
+			subUntil = t + 0.07
+		end
+		subliminal.Visible = t < subUntil
+		local view = shaken(base, 1.2)
+		put(view, dist, jx, jy, roll)
+		cam.CFrame = view
+		cam.FieldOfView = fov0 - math.min(t / 1.15, 1) * 18
+		frame()
+	end
+	subliminal.Visible = false
+	flash.BackgroundTransparency = 1
+
+	-- 2. it lunges into the lens
+	loud("scream", 2.4, 0.8)
+	loud("teeth", 1.6)
+	bang("whoosh")
+	bang("slam")
+	local t1 = os.clock()
+	Occupant.setTilt(m, Vector3.new(0, 0, 0))
+	while os.clock() - t1 < 0.45 do
+		local t = os.clock() - t1
+		local k = math.clamp(t / 0.12, 0, 1)
+		local view = shaken(base, 1.6)
+		put(view, 0.72 - k * 0.42, 0, -0.04, k * 0.5)
+		if t > 0.14 then
+			twitch(m, 0.7)
+		end
+		flash.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+		flash.BackgroundTransparency = (math.floor(t * 30) % 2 == 0) and 0.55 or 1
+		lensLight.Brightness = 8
+		underLight.Brightness = 10
+		cam.CFrame = view
+		cam.FieldOfView = fov0 - 22
+		frame()
+	end
+
+	-- 3. it lifts you, pulls, and you tear
+	loud(gore and "tear" or "scream", 2, 1)
+	bang("crunch")
+	local side = rng:NextNumber() < 0.5 and -1 or 1
+	local t2 = os.clock()
+	local view = base
+	while os.clock() - t2 < 0.55 do
+		local t = os.clock() - t2
+		local lift = math.clamp(t / 0.3, 0, 1) * 1.6
+		local pull = math.clamp(t / 0.55, 0, 1)
+		view = shaken(base * CFrame.new(0, lift, 0) * CFrame.Angles(lift * 0.04, 0, side * pull * pull * 0.7), 2)
+		put(view, 0.6, 0, 0, side * pull)
+		twitch(m, 0.4)
+		flash.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+		flash.BackgroundTransparency = rng:NextNumber(0.35, 0.8)
+		cam.CFrame = view
+		frame()
+	end
+	m:Destroy()
+	lensLight.Brightness = 0
+	underLight.Brightness = 0
+	flash.BackgroundColor3 = Color3.fromRGB(190, 0, 0)
+	flash.BackgroundTransparency = 0.1
+	if gore then
+		bleed()
+		task.delay(0.3, function()
+			loud("splat", 1.4)
+			bang("wet")
+		end)
+	end
+	task.delay(0.25, function()
+		loud("tinnitus", 0.9)
+	end)
+	local t3 = os.clock()
+	while os.clock() - t3 < 1.3 do
+		local t = os.clock() - t3
+		local fall = math.clamp(t / 0.55, 0, 1)
+		cam.CFrame = view * CFrame.new(0, -fall * fall * 4, 0) * CFrame.Angles(fall * 0.5, 0, side * (0.6 + fall * 0.9))
+		local k = math.clamp((t - 0.35) / 0.6, 0, 1)
+		flash.BackgroundColor3 = Color3.fromRGB(190, 0, 0):Lerp(Color3.new(0, 0, 0), k)
+		flash.BackgroundTransparency = 0.1 * (1 - k)
+		frame()
+	end
+	drips.Visible = false
+	drips:ClearAllChildren()
+	flash.BackgroundColor3 = Color3.new(0, 0, 0)
+	flash.BackgroundTransparency = 0
+	task.wait(0.4)
+
+	-- 4. in the dark, someone is wearing you
+	local room = voidRoom(folder)
+	table.insert(keep, room)
+	local eye = VOID * CFrame.new(0, 4.4, 7)
+	local lookAt = (VOID * CFrame.new(0, 4.2, 0)).Position
+	cam.CFrame = CFrame.lookAt(eye.Position, lookAt)
+	cam.FieldOfView = 60
+	local who: Model
+	if double then
+		who = double
+		who.Parent = folder
+	else
+		who = Occupant.new("Stand", 0.62, VOID)
+		who.Parent = folder
+		table.insert(keep, who)
+	end
+	local function stand(z: number)
+		local feet = VOID * CFrame.new(0, 0, z)
+		local facing = CFrame.lookAt(feet.Position, Vector3.new(eye.Position.X, feet.Position.Y, eye.Position.Z))
+		if who == double then
+			who:PivotTo(facing * CFrame.new(0, 3, 0))
+			local cf, size = who:GetBoundingBox()
+			local bottom = cf.Position.Y - size.Y / 2
+			who:PivotTo(who:GetPivot() + Vector3.new(0, feet.Position.Y - bottom, 0))
+		else
+			Occupant.place(who, facing)
+		end
+	end
+	stand(0)
+	local rig, rigLight = lightRig(folder, Color3.fromRGB(255, 40, 30), 12)
+	table.insert(keep, rig)
+	rig.CFrame = VOID * CFrame.new(0, 0.6, 1.6)
+	caption.Text = ""
+	caption.Visible = true
+	local line = Strings.get("j_now_you")
+	loud("whisper", 1.4, 0.85)
+	local t4 = os.clock()
+	while os.clock() - t4 < 1.35 do
+		local t = os.clock() - t4
+		flash.BackgroundTransparency = math.clamp(t / 0.5, 0, 1) * 0.92
+		rigLight.Brightness = 1.6 + rng:NextNumber(-0.3, 0.3)
+		-- its head slowly falls to one side, the way the Occupant holds its own
+		if who == double then
+			local k = math.clamp(t / 1.0, 0, 1)
+			setNeck(who, CFrame.Angles(0.15 * k, 0.2 * k, 0.95 * k))
+		else
+			twitch(who, 0.05)
+		end
+		local n = math.clamp(math.floor((t - 0.3) / 0.05), 0, utf8.len(line) or #line)
+		local cutAt = utf8.offset(line, n + 1) or (#line + 1)
+		caption.Text = string.sub(line, 1, cutAt - 1)
+		cam.CFrame = CFrame.lookAt(eye.Position, lookAt) * CFrame.Angles(0, 0, math.sin(t * 2) * 0.01)
+		frame()
+	end
+
+	-- and it runs into you
+	loud("scream", 2.4, 0.65)
+	loud("stinger", 1.4, 0.9)
+	bang("slam")
+	if who == double then
+		setNeck(who, CFrame.Angles(-0.2, 0, -0.4))
+	end
+	rigLight.Brightness = 4
+	local t5 = os.clock()
+	while os.clock() - t5 < 0.16 do
+		local k = math.clamp((os.clock() - t5) / 0.14, 0, 1)
+		stand(k * 6.2)
+		rig.CFrame = VOID * CFrame.new(0, 0.6, 1.6 + k * 6)
+		cam.CFrame = shaken(CFrame.lookAt(eye.Position, lookAt), 1.5)
+		frame()
+	end
+	flash.BackgroundColor3 = Color3.new(1, 1, 1)
+	flash.BackgroundTransparency = 0
+	frame()
+	frame()
+	flash.BackgroundColor3 = Color3.new(0, 0, 0)
+	caption.Visible = false
+	cam.FieldOfView = fov0
+end
+
 function Scares.jumpscare(data: any)
 	task.spawn(function()
-		local outside = type(data) == "table" and data.outside == true
-		local gore = Config.GORE ~= false
-		Occupant.waitReady(1.5)
+		player:SetAttribute("Jumpscare", true)
 		local cam = Workspace.CurrentCamera
 		local oldType = cam.CameraType
 		local oldFov = cam.FieldOfView
-		cam.CameraType = Enum.CameraType.Scriptable
-		local base = cam.CFrame
-		local size = outside and 2.6 or 1
-		-- its arms come at you from both sides of the screen
-		local m = Occupant.new("Reach", size, base)
-		m.Parent = folder
-		local root = m.PrimaryPart :: BasePart?
-		local light: PointLight? = nil
-		local head = m:FindFirstChild("Head") or root
-		if head then
-			light = dimLight(head, Color3.fromRGB(255, 70, 50), 5, 12 * size)
-		end
-
-		-- keep its face right in front of the lens
-		local function put(at: CFrame, dist: number, jx: number, jy: number)
-			local target = at.Position + at.LookVector * dist + at.RightVector * jx + at.UpVector * jy
-			local facing = CFrame.lookAt(target, target - at.LookVector, at.UpVector)
-			local flat = CFrame.lookAt(Vector3.zero, -at.LookVector * Vector3.new(1, 0, 1) + Vector3.new(0, 0, 1e-3))
-			local rot = outside and flat or facing.Rotation
-			Occupant.place(m, CFrame.new(target) * rot)
-			local fp = Occupant.facePosition(m)
-			Occupant.place(m, CFrame.new(target + (target - fp)) * rot)
-		end
-
-		Sound.play("scream", nil, 1)
-		Sound.play("stinger", nil, 0.9)
+		local oldCf = cam.CFrame
+		local keep: { any } = {}
+		local ok, err = pcall(runJumpscare, data, keep)
+		-- it always ends on black, under the "taken" card
 		flash.Visible = true
-		local RIP = 1.05
-		local side = rng:NextNumber() < 0.5 and -1 or 1
-		local t0 = os.clock()
-		local last = 0
-		local tore = false
-		local view = base
-		while os.clock() - t0 < RIP do
-			local t = os.clock() - t0
-			if not tore and t > RIP - 0.5 then
-				tore = true
-				Sound.play(gore and "tear" or "scream", nil, 1)
+		flash.BackgroundColor3 = Color3.new(0, 0, 0)
+		flash.BackgroundTransparency = 0
+		player:SetAttribute("Jumpscare", false)
+		task.wait(0.15)
+		for _, x in keep do
+			if typeof(x) == "Instance" then
+				x:Destroy()
 			end
-			local lunge = math.clamp(t / 0.14, 0, 1)
-			local dist = (outside and 6.5 or 2.7) - lunge * (outside and 3.6 or 1.55)
-			-- lifted off the floor, then twisted as it pulls
-			local lift = math.clamp((t - 0.1) / 0.3, 0, 1) * 1.6
-			local pull = math.clamp((t - 0.5) / (RIP - 0.5), 0, 1)
-			if t - last > 0.045 then
-				last = t
-				twitch(m, 0.3)
-				flash.BackgroundColor3 = rng:NextNumber() > 0.5 and Color3.fromRGB(200, 0, 0) or Color3.new(1, 1, 1)
-				flash.BackgroundTransparency = rng:NextNumber(0.55, 0.92)
-				if light then
-					light.Brightness = rng:NextNumber(2, 9)
-				end
-			end
-			view = base
-				* CFrame.new(0, lift, 0)
-				* CFrame.Angles(lift * 0.04, 0, rng:NextNumber(-0.05, 0.05) + side * pull * pull * 0.6)
-			put(view, dist, rng:NextNumber(-0.04, 0.04), rng:NextNumber(-0.04, 0.04))
-			cam.CFrame = view
-			cam.FieldOfView = oldFov - pull * 16
-			Vhs.glitch(1)
-			Vhs.shake(1.2 + pull)
-			RunService.RenderStepped:Wait()
 		end
-
-		-- torn: red, the world falling and turning behind it, then black
-		m:Destroy()
-		flash.BackgroundColor3 = Color3.fromRGB(190, 0, 0)
-		flash.BackgroundTransparency = 0.15
-		if gore then
-			bleed()
-			task.delay(0.35, function()
-				Sound.play("splat", nil, 0.9)
-			end)
-		end
-		Vhs.glitch(1)
-		Vhs.shake(2)
-		task.delay(0.2, function()
-			Sound.play("tinnitus", nil, 0.6)
-		end)
-		local t1 = os.clock()
-		while os.clock() - t1 < 2.6 do
-			local t = os.clock() - t1
-			local fall = math.clamp(t / 0.55, 0, 1)
-			cam.CFrame = view * CFrame.new(0, -fall * fall * 4, 0) * CFrame.Angles(fall * 0.5, 0, side * (0.6 + fall * 0.9))
-			if t < 0.6 then
-				flash.BackgroundTransparency = 0.15 * (1 - t / 0.6)
-			else
-				flash.BackgroundTransparency = 0
-				local k = math.clamp((t - 0.6) / 0.7, 0, 1)
-				flash.BackgroundColor3 = Color3.fromRGB(190, 0, 0):Lerp(Color3.new(0, 0, 0), k)
-			end
-			if t > 2 then
-				local f = (t - 2) / 0.6
-				for _, d in drips:GetChildren() do
-					if d:IsA("Frame") then
-						d.BackgroundTransparency = math.max(d.BackgroundTransparency, f)
-					end
-				end
-			end
-			RunService.RenderStepped:Wait()
-		end
+		subliminal.Visible = false
+		caption.Visible = false
 		drips.Visible = false
 		drips:ClearAllChildren()
 		flash.Visible = false
 		cam.FieldOfView = oldFov
+		cam.CFrame = oldCf -- back where you were, never left in the dark room
 		cam.CameraType = oldType == Enum.CameraType.Scriptable and Enum.CameraType.Custom or oldType
+		if not ok then
+			task.spawn(error, "[SKIN] susto: " .. tostring(err), 0)
+		end
 	end)
 end
 
 -- what everyone else sees (see Gore)
 function Scares.taken(data: any)
 	local pos = type(data) == "table" and data.pos or nil
+	-- the one that was running steps aside: the others see it tear the body (Gore)
+	hunterHideUntil = os.clock() + 3.5
 	if typeof(pos) == "Vector3" then
 		Sound.play("scream", pos, 1, 0.82)
 		local near = math.clamp(1 - distanceTo(pos) / 70, 0, 1)
@@ -412,7 +846,40 @@ function Scares.init(st: Folder, m: Model)
 	drips.ZIndex = 2
 	drips.Visible = false
 	drips.Parent = g
+	-- a few frames of huge red words, between the frames of its face
+	subliminal = Instance.new("Frame")
+	subliminal.Name = "Subliminal"
+	subliminal.Size = UDim2.fromScale(1, 1)
+	subliminal.BackgroundColor3 = Color3.new(0, 0, 0)
+	subliminal.BorderSizePixel = 0
+	subliminal.Visible = false
+	subliminal.ZIndex = 5
+	subliminal.Parent = g
+	subliminalText = Instance.new("TextLabel")
+	subliminalText.BackgroundTransparency = 1
+	subliminalText.Size = UDim2.fromScale(0.94, 0.5)
+	subliminalText.Position = UDim2.fromScale(0.03, 0.25)
+	subliminalText.Font = Enum.Font.Arcade
+	subliminalText.TextScaled = true
+	subliminalText.TextColor3 = Color3.fromRGB(220, 0, 10)
+	subliminalText.ZIndex = 6
+	subliminalText.Parent = subliminal
+	-- the line typed under it at the very end
+	caption = Instance.new("TextLabel")
+	caption.Name = "Caption"
+	caption.BackgroundTransparency = 1
+	caption.AnchorPoint = Vector2.new(0.5, 1)
+	caption.Position = UDim2.fromScale(0.5, 0.9)
+	caption.Size = UDim2.fromScale(0.8, 0.07)
+	caption.Font = Enum.Font.Arcade
+	caption.TextScaled = true
+	caption.TextColor3 = Color3.fromRGB(236, 236, 230)
+	caption.TextStrokeTransparency = 0.4
+	caption.Visible = false
+	caption.ZIndex = 7
+	caption.Parent = g
 	Gore.init(folder, map, g)
+	watchHunter()
 	state:GetAttributeChangedSignal("Phase"):Connect(function()
 		if state:GetAttribute("Phase") ~= "Night" then
 			Scares.giant(nil)
