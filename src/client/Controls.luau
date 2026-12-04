@@ -159,6 +159,8 @@ function Controls.init(st: Folder)
 			Controls.spectate(-1)
 		elseif k == Enum.KeyCode.X or k == Enum.KeyCode.DPadRight then
 			Controls.spectate(1)
+		elseif k == Enum.KeyCode.ButtonB then
+			Hud.pressLobby()
 		elseif debugOn and DEBUG[k] then
 			Net.get("Debug"):FireServer(DEBUG[k])
 		end

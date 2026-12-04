@@ -38,6 +38,8 @@ local struggle: Frame
 local struggleBar: Frame
 local flashBtn: TextButton
 local flashHint: TextLabel
+local spectateHint: TextLabel
+local struggleHint: TextLabel
 local credits: Frame
 local creditsText: TextLabel
 local lobbyBtn: TextButton
@@ -178,8 +180,7 @@ local function build()
 	spectate = frame(gui, "Spectate", UDim2.new(0.6, 0, 0.1, 0), UDim2.new(0.2, 0, 0.8, 0))
 	spectate.Visible = false
 	spectateName = text(spectate, "Name", UDim2.new(1, 0, 0.5, 0), UDim2.new(0, 0, 0, 0), FONT, 28)
-	local hint = text(spectate, "Hint", UDim2.new(1, 0, 0.4, 0), UDim2.new(0, 0, 0.55, 0), FONT, 20)
-	hint.Text = touch and "" or Strings.get("h_spectate_hint")
+	spectateHint = text(spectate, "Hint", UDim2.new(1, 0, 0.4, 0), UDim2.new(0, 0, 0.55, 0), FONT, 20)
 	if touch then
 		local prev = button(spectate, "Prev", "◀", UDim2.new(0, 64, 0, 64), UDim2.new(0.08, 0, 0.25, 0))
 		local nxt = button(spectate, "Next", "▶", UDim2.new(0, 64, 0, 64), UDim2.new(0.92, 0, 0.25, 0))
@@ -201,8 +202,7 @@ local function build()
 	local st = text(struggle, "Title", UDim2.new(1, 0, 0.4, 0), UDim2.new(0, 0, 0, 0), FONT, 70)
 	st.TextColor3 = RED
 	st.Text = Strings.get("h_struggle")
-	local sh = text(struggle, "Hint", UDim2.new(1, 0, 0.2, 0), UDim2.new(0, 0, 0.42, 0), BODY, 22)
-	sh.Text = Strings.get("h_struggle_hint")
+	struggleHint = text(struggle, "Hint", UDim2.new(1, 0, 0.2, 0), UDim2.new(0, 0, 0.42, 0), BODY, 22)
 	local barBack = frame(struggle, "Back", UDim2.new(0.8, 0, 0.1, 0), UDim2.new(0.1, 0, 0.7, 0), Color3.new(0, 0, 0), 0.3)
 	struggleBar = frame(barBack, "Fill", UDim2.new(0, 0, 1, 0), UDim2.new(), RED, 0)
 	if touch then
@@ -223,7 +223,6 @@ local function build()
 	flashHint = text(gui, "FlashHint", UDim2.new(0.25, 0, 0.03, 0), UDim2.new(0.04, 0, 0.86, 0), FONT, 18)
 	flashHint.TextXAlignment = Enum.TextXAlignment.Left
 	flashHint.TextTransparency = 0.3
-	flashHint.Text = Strings.get("h_flash_hint")
 	flashHint.Visible = not touch
 	flashBtn = button(gui, "Flashlight", Strings.get("h_flashlight"), UDim2.new(0, 132, 0, 52), UDim2.new(0.86, 0, 0.5, 0))
 	flashBtn.Visible = touch
@@ -246,9 +245,7 @@ local function build()
 	lobbyBtn.ZIndex = 50
 	lobbyBtn.Modal = true -- first person locks the mouse; while this shows, it is free to click it
 	lobbyBtn.Activated:Connect(function()
-		lobbyBtn.Visible = false
-		Hud.notice(Strings.get("h_leaving"))
-		Net.get("ToLobby"):FireServer()
+		Hud.pressLobby()
 	end)
 
 	if RunService:IsStudio() and Config.DEBUG_KEYS then
@@ -351,6 +348,26 @@ function Hud.notice(message: string, important: boolean?)
 end
 
 -- ------------------------------------------------------------------ life, carrying
+
+-- the hints name the keys of whatever you last used: keyboard or controller (console)
+local function refreshHints()
+	local pad = string.find(UserInputService:GetLastInputType().Name, "Gamepad") ~= nil
+	flashHint.Text = Strings.get(pad and "h_flash_hint_pad" or "h_flash_hint")
+	spectateHint.Text = (touch and not pad) and "" or Strings.get(pad and "h_spectate_hint_pad" or "h_spectate_hint")
+	struggleHint.Text = Strings.get(pad and "h_struggle_hint_pad" or "h_struggle_hint")
+	lobbyBtn.Text = Strings.get(pad and "h_to_lobby_pad" or "h_to_lobby")
+end
+
+-- the "back to the lobby" button, from a controller (B)
+function Hud.pressLobby(): boolean
+	if not lobbyBtn or not lobbyBtn.Visible then
+		return false
+	end
+	lobbyBtn.Visible = false
+	Hud.notice(Strings.get("h_leaving"))
+	Net.get("ToLobby"):FireServer()
+	return true
+end
 
 local function refreshStatus()
 	local life = player:GetAttribute("Life")
@@ -487,6 +504,8 @@ function Hud.init(st: Folder)
 	player:GetAttributeChangedSignal("Carried"):Connect(refreshStatus)
 	onPhase()
 	onLife()
+	refreshHints()
+	UserInputService.LastInputTypeChanged:Connect(refreshHints)
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt

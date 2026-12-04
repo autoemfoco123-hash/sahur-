@@ -69,6 +69,7 @@ Depois do final, ou para quem foi levado e está só assistindo, aparece o botã
 - **A TV perde o sinal:** a antena fica no jardim da frente. Sem TV, não tem contagem.
 - A partir da **noite 4**, quem fica sozinho pode ser trocado por uma cópia sem perceber.
 - **F** liga a lanterna. Quem é levado assiste aos outros (**Z** / **X** para trocar de pessoa) e volta na próxima noite.
+- **No controle (console):** **X** agarra, **A** se debate, **Y** liga a lanterna, o **direcional** troca de pessoa e **B** volta ao lobby. As dicas na tela mudam sozinhas para os botões do controle.
 
 ### Quando o Ocupante leva alguém
 
@@ -150,6 +151,15 @@ A classificação final é do Roblox, conforme as respostas. Se o jogo for publi
 - **Tamanho do servidor:** em **Game Settings → Places → Max Players**, use por volta de **16**. Esse número vale para o lobby (onde várias fitas se formam ao mesmo tempo). A casa de cada fita só recebe as pessoas da própria fita (no máximo 8), então o número não deve ser menor que 8.
 - **As fitas só levam para outro servidor no jogo publicado.** O Roblox não deixa teleportar dentro do Studio (veja "Testar no Studio").
 - Teste com amigos no jogo publicado, ou no Studio com **Test → Clients and Servers → 2 ou 3 jogadores**.
+
+### 6. Console (Xbox e PlayStation)
+
+O jogo já funciona inteiro com controle: o menu, agarrar, se debater, a lanterna, trocar de pessoa e voltar ao lobby.
+
+1. **Creator Hub → sua experiência → Audience → Access Settings** (no Studio: **Game Settings → Basic Info → Playable Devices**): marque **Console** e salve. O nome do menu às vezes muda; procure por "Devices" ou "Playable Devices".
+2. Responda o **questionário de maturidade** antes (passo 4).
+3. O Roblox pede que jogos de console sigam as regras de console: tudo jogável com controle, texto legível na TV e nenhum link ou menção a sites de fora. O SKIN já segue isso.
+4. Com `GORE = true` o jogo provavelmente fica 17+, e jogos 17+ só abrem para quem verificou a idade. Para o console, `GORE = false` é o caminho mais seguro.
 
 ---
 
