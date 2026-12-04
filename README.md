@@ -17,7 +17,15 @@ Ao entrar, você está no fim de um **corredor escuro de uma casa velha**. Lá n
 - Quando chega perto o bastante, as luzes apagam, e quem aparece é o **Ocupante**, colado na tela.
 - Aí tudo recomeça, com o título piscando frases como "ESSA NÃO É VOCÊ".
 
-O menu tem **JOGAR**, **COMO JOGAR** e **CRÉDITOS**. Tudo aparece como uma fita VHS: contador de fita, ruído, "◀◀ REW" ao entrar no jogo.
+O menu tem **JOGAR**, **COMO JOGAR** e **CRÉDITOS**. Tudo aparece como a tela de um videocassete: o título "SKIN" com as cores escorregando, a opção escolhida vira uma barra clara, contador de fita, ruído e "◀◀ REW" ao entrar no jogo.
+
+- Cada **fita** do lobby aparece como uma fita cassete de verdade: etiqueta escrita à mão com o nome do dono, os rostos de quem já entrou, os lugares vazios e o carimbo **CHEIA** quando lota.
+- Ao gravar uma fita nova, você escolhe quantas pessoas vão na casa vendo **bonequinhos**. Sempre aparece **um a mais**, vermelho, um pouco mais alto e tremendo: "se a TV contar 5, uma delas não é gente".
+- Dentro da fita, cada pessoa tem um quadrinho com foto. Os lugares vazios mostram estática. Quando a fita vai começar, uma **contagem enorme** aparece por cima do corredor.
+
+**Controles do menu:** mouse ou toque; no teclado, **↑ ↓** escolhem, **Enter** confirma, **Backspace** volta e **← →** mudam o número de pessoas; no controle, o direcional, **A** e **B**.
+
+No celular, a tela fica maior e o menu vai para o lado do texto do videocassete, para nada ficar embaixo dele.
 
 ### Fitas (grupos de 1 a 8 pessoas)
 
@@ -164,7 +172,7 @@ O projeto usa **Rojo 7**: `default.project.json` monta o lugar a partir das past
 | Pasta | O que tem |
 |---|---|
 | `src/server` | lobby e fitas (`Lobby`), rodadas, cópias, agarrar e jogar pra fora, porta, gigante, energia e antena |
-| `src/client` | menu (`Menu`), filtro VHS, HUD, TV, sustos, lanterna, passos, espectador |
+| `src/client` | menu (`Menu`: o corredor; `MenuUi`: as telas), filtro VHS, HUD, TV, sustos, lanterna, passos, espectador |
 | `src/first` | a tela de carregamento (fita "PLAY") |
 | `src/shared` | Config, textos em PT/EN, mapa dos sons e dados do Ocupante |
 | `assets` | o mapa (`Map.rbxm`), o corredor do menu (`Menu.rbxm`), a criatura de peças e os `.glb` |
