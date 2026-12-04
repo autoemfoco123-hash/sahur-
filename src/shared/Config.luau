@@ -51,6 +51,12 @@ local Config = {
 
 	TELLS = { "shadow", "silent", "stare", "name", "tall", "flicker" },
 
+	-- First person (always): field of view, how much the head moves when you walk, breathe and
+	-- turn (1 = normal, 0.5 = half, 0 = still), and whether you see your own body looking down.
+	FOV = 75,
+	HEAD_BOB = 1,
+	SHOW_BODY = true,
+
 	-- Being taken: the Occupant tears the body in half (blood, the halves thrown, pools on the
 	-- floor). false = it still grabs and lifts, but the body just vanishes. Strong gore raises the
 	-- age rating Roblox asks for (see README).

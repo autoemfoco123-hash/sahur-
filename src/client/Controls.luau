@@ -11,6 +11,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Effects = require(script.Parent.Effects)
 local Hud = require(script.Parent.Hud)
+local FirstPerson = require(script.Parent.FirstPerson)
 
 local Controls = {}
 
@@ -63,6 +64,7 @@ end
 
 local function watch(p: Player?)
 	watching = p
+	FirstPerson.setWatching(p) -- through their eyes
 	local cam = Workspace.CurrentCamera
 	if p and p.Character then
 		local hum = p.Character:FindFirstChildOfClass("Humanoid")

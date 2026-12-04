@@ -65,13 +65,14 @@ local function steps(dt: number)
 		if w.dist >= 4.6 then
 			w.dist = 0
 			w.foot += 1
+			if m == player.Character then
+				continue -- yours are played by FirstPerson, in time with your head
+			end
 			local inside = isInside(w.root.Position)
 			local name = inside and ("step_wood_" .. (w.foot % 4)) or ("step_grass_" .. (w.foot % 2))
-			local pitch = 0.92 + rng:NextNumber() * 0.16
-			if m == player.Character then
-				Sound.play(name, nil, 0.32, pitch)
-			else
-				Sound.play(name, w.root, 0.9, pitch)
+			Sound.play(name, w.root, 0.9, 0.92 + rng:NextNumber() * 0.16)
+			if inside and rng:NextNumber() < 0.1 then
+				Sound.play("creak_floor_" .. rng:NextInteger(0, 2), w.root, 0.6, 0.9 + rng:NextNumber() * 0.2)
 			end
 		end
 	end
@@ -94,7 +95,9 @@ local function stare()
 		end
 		local c0 = neckC0[neck]
 		if not c0 then
-			c0 = neck.C0
+			local saved = neck:GetAttribute("BaseC0")
+			c0 = typeof(saved) == "CFrame" and saved or neck.C0
+			neck:SetAttribute("BaseC0", c0)
 			neckC0[neck] = c0
 		end
 		local joint = (neck.Part0 :: BasePart).CFrame * c0
@@ -229,9 +232,14 @@ function Effects.flickerTorch(seconds: number)
 	torchFlickerUntil = math.max(torchFlickerUntil, os.clock() + seconds)
 end
 
-local function torchStep()
+local torchRot: CFrame? = nil
+
+local function torchStep(dt: number)
 	local cam = Workspace.CurrentCamera
-	torchPart.CFrame = cam.CFrame * CFrame.new(0.35, -0.35, 0.2)
+	local want = cam.CFrame.Rotation
+	local r = torchRot and torchRot:Lerp(want, 1 - math.exp(-dt * 14)) or want
+	torchRot = r
+	torchPart.CFrame = CFrame.new((cam.CFrame * CFrame.new(0.35, -0.35, 0.2)).Position) * r
 	local on = torchOn
 	if on and os.clock() < torchFlickerUntil then
 		on = rng:NextNumber() > 0.5
@@ -259,6 +267,14 @@ local lookingAtGiant = false
 
 function Effects.setLookingAtGiant(v: boolean)
 	lookingAtGiant = v
+end
+
+function Effects.lookingAtGiant(): boolean
+	return lookingAtGiant
+end
+
+function Effects.isInside(pos: Vector3): boolean
+	return isInside(pos)
 end
 
 local function loopVolume(name: string, target: number, dt: number)
@@ -291,9 +307,7 @@ local function ambience(dt: number)
 	loopVolume("amb_inside", inHouse and 0.45 or 0.05, dt)
 	loopVolume("amb_outside", inHouse and 0.06 or 0.55, dt)
 	loopVolume("drone", night and (0.08 + progress * 0.22 + (power and 0 or 0.12)) or 0.03, dt)
-	local giantNear = outside and lookingAtGiant
-	local beat = (giantNear and 0.8 or 0) + (player:GetAttribute("Carried") and 0.6 or 0) + (outside and 0.25 or 0)
-	loopVolume("heartbeat", math.min(beat, 0.9), dt)
+	-- your heart and breath are in Ears
 
 	local base = 0.16 + (state:GetAttribute("Night") or 0) * 0.025
 	if not power then
@@ -406,7 +420,7 @@ function Effects.init(st: Folder, m: Model)
 			acc = 0
 		end
 	end)
-	RunService:BindToRenderStep("SkinTorch", Enum.RenderPriority.Camera.Value + 1, torchStep)
+	RunService:BindToRenderStep("SkinTorch", Enum.RenderPriority.Camera.Value + 3, torchStep)
 	RunService.RenderStepped:Connect(stare)
 end
 

@@ -244,6 +244,7 @@ local function build()
 	lobbyBtn = button(gui, "ToLobby", Strings.get("h_to_lobby"), UDim2.new(0, 210, 0, 44), UDim2.new(0.86, 0, 0.17, 0))
 	lobbyBtn.Visible = false
 	lobbyBtn.ZIndex = 50
+	lobbyBtn.Modal = true -- first person locks the mouse; while this shows, it is free to click it
 	lobbyBtn.Activated:Connect(function()
 		lobbyBtn.Visible = false
 		Hud.notice(Strings.get("h_leaving"))

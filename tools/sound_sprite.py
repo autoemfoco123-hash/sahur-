@@ -235,6 +235,111 @@ def splat():
     return sat(y, 1.5)
 
 
+# ------------------------------------------------------------------ first person: your own body and the house
+
+
+def breathing(cycles, seed, fast):
+    """Your own breath: nose in, mouth out; calm, or panting with a little voice in it."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for _ in range(cycles):
+        if fast:
+            inh, exh, gap = rng.uniform(0.26, 0.34), rng.uniform(0.36, 0.46), rng.uniform(0.04, 0.1)
+        else:
+            inh, exh, gap = rng.uniform(1.0, 1.25), rng.uniform(1.4, 1.8), rng.uniform(0.6, 0.9)
+        for d, lo, hi, up in ((inh, 1000, 4200, True), (exh, 260, 1700, False)):
+            n = int(d * SR)
+            t = np.arange(n) / SR
+            x = rng.standard_normal(n)
+            if fast:
+                lo, hi = lo * 0.7, hi * 0.9
+            y = bp(x, lo, hi, order=4) + reson(x, lo * 1.7, 3) * 0.15
+            env = np.sin(np.pi * t / d) ** (1.4 if up else 0.9)
+            env *= (t / d) ** 0.4 if up else (1 - t / d) ** 0.6 + 0.2
+            seg = y * env * (0.75 if up else 1.0)
+            if fast and not up:
+                f0 = rng.uniform(105, 135)
+                v = lp(osc(f0 * (1 - 0.08 * t / d), kind="saw"), 700) * env
+                seg = seg + v * 0.05 * np.max(np.abs(seg)) / (np.max(np.abs(v)) + 1e-9) * 3
+            out.append(seg)
+        out.append(np.zeros(int(gap * SR)))
+    return np.concatenate(out)
+
+
+def cloth(seed, d=0.35):
+    """Clothes moving: a grainy rustle."""
+    rng = np.random.default_rng(seed)
+    n = int(d * SR)
+    t = np.arange(n) / SR
+    dens = np.sin(np.pi * t / d) ** 0.7
+    grains = (rng.random(n) < 0.025 * dens) * rng.standard_normal(n)
+    g = np.convolve(grains, np.exp(-np.arange(int(0.006 * SR)) / SR * 600), mode="same")
+    hiss = bp(rng.standard_normal(n), 1800, 9000) * dens
+    return peak(bp(g, 900, 8000), 1.0) + peak(hiss, 0.25)
+
+
+def floor_creak(seed, d, f0, f1, res):
+    """A floorboard giving under a foot: stick-slip through the wood's resonances."""
+    rng = np.random.default_rng(seed)
+    n = int(d * SR)
+    t = np.arange(n) / SR
+    rate = np.linspace(f0, f1, n) * (1 + 0.15 * np.sin(2 * np.pi * 3 * t))
+    ph = np.cumsum(rate) / SR
+    pulses = np.zeros(n)
+    idx = np.nonzero(np.diff(np.floor(ph)) > 0)[0]
+    pulses[idx] = 0.5 + 0.5 * rng.random(len(idx))
+    body = sum(reson(pulses, f, q) * g for f, q, g in res)
+    env = np.minimum(1, t / 0.03) * np.minimum(1, (d - t) / 0.08)
+    return sat(peak(body, 1.0) * env * 2, 1.4)
+
+
+def settle(seed, kind):
+    """The house settling at night: a long slow creak, or a pipe ticking as it cools."""
+    rng = np.random.default_rng(seed)
+    if kind == "pipe":
+        y = np.zeros(int(1.6 * SR))
+        for at, g in ((0.0, 1.0), (0.42, 0.5), (0.61, 0.3)):
+            n = int(1.0 * SR)
+            x = rng.standard_normal(n) * env_exp(n, 300)
+            ping = reson(x, 820, 60) + reson(x, 1930, 80) * 0.6 + reson(x, 3150, 90) * 0.3
+            mixat(y, peak(ping, 1.0) * env_exp(n, 6), at, g)
+            mixat(y, peak(thump(0.3, 70, 30), 0.4), at, g)
+        return y
+    d = 1.8
+    y = floor_creak(seed, d * 0.8, 6 if kind == "a" else 10, 22 if kind == "a" else 14, ((180, 7, 1.0), (420, 10, 0.7), (900, 14, 0.3)))
+    out = np.zeros(int(d * SR))
+    mixat(out, y, 0.0, 0.9)
+    n = int(0.12 * SR)
+    tick = reson(rng.standard_normal(n) * env_exp(n, 200), 1200, 12)
+    mixat(out, peak(tick, 0.6), d * 0.8 - 0.1)
+    return out
+
+
+def fridge():
+    """The kitchen fridge: mains hum and the compressor's buzz (a seamless 6 s loop)."""
+    rng = np.random.default_rng(31)
+    d = 7.0
+    t = np.arange(int(d * SR)) / SR
+    hum = sum(np.sin(2 * np.pi * 60 * k * t) / k ** 1.3 for k in (1, 2, 3, 4, 6))
+    buzz = bp(rng.standard_normal(len(t)), 150, 900) * (0.6 + 0.4 * np.sin(2 * np.pi * 120 * t))
+    wob = 1 + 0.12 * np.sin(2 * np.pi * 0.5 * t)
+    y = (peak(hum, 1.0) + peak(buzz, 0.35)) * wob
+    return dsp.loopify(y, 1.0)
+
+
+def wind_gust(seed=41):
+    """A gust against the walls and windows."""
+    rng = np.random.default_rng(seed)
+    d = 4.0
+    n = int(d * SR)
+    t = np.arange(n) / SR
+    swell = np.sin(np.pi * t / d) ** 1.5
+    cut = 300 + 1100 * swell
+    body = tvf(rng.standard_normal(n), cut, kind="lp")
+    whistle = tvf(rng.standard_normal(n), 600 + 300 * swell, kind="bp", q=18)
+    return (peak(body, 1.0) + peak(whistle, 0.35)) * swell
+
+
 CLIPS = [
     # name, builder, loop, level ("peak" or rms target)
     ("amb_inside", lambda: load("amb_hall"), True, ("rms", 0.12)),
@@ -278,6 +383,19 @@ CLIPS = [
     # new clips go at the end, so the offsets above never move
     ("tear", tear, False, ("peak", 1.0)),
     ("splat", splat, False, ("peak", 0.9)),
+    ("breath_calm", lambda: breathing(3, 51, False), True, ("peak", 0.5)),
+    ("breath_fast", lambda: breathing(7, 52, True), True, ("peak", 0.7)),
+    ("cloth_0", lambda: cloth(61, 0.32), False, ("peak", 0.5)),
+    ("cloth_1", lambda: cloth(62, 0.4), False, ("peak", 0.5)),
+    ("cloth_2", lambda: cloth(63, 0.28), False, ("peak", 0.5)),
+    ("creak_floor_0", lambda: floor_creak(71, 0.45, 90, 60, ((320, 10, 1.0), (760, 14, 0.6), (1500, 20, 0.3))), False, ("peak", 0.8)),
+    ("creak_floor_1", lambda: floor_creak(72, 0.7, 40, 110, ((250, 9, 1.0), (610, 12, 0.7), (1320, 18, 0.25))), False, ("peak", 0.8)),
+    ("creak_floor_2", lambda: floor_creak(73, 0.35, 120, 80, ((410, 12, 1.0), (980, 16, 0.5), (2100, 25, 0.25))), False, ("peak", 0.8)),
+    ("settle_0", lambda: settle(81, "a"), False, ("peak", 0.85)),
+    ("settle_1", lambda: settle(82, "b"), False, ("peak", 0.85)),
+    ("settle_2", lambda: settle(83, "pipe"), False, ("peak", 0.7)),
+    ("fridge", fridge, True, ("rms", 0.15)),
+    ("wind_gust", wind_gust, False, ("peak", 0.8)),
 ]
 
 

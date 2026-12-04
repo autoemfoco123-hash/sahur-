@@ -77,6 +77,24 @@ Depois do final, ou para quem foi levado e está só assistindo, aparece o botã
 - O som do rasgo (carne esticando, osso estalando, sangue) e o da metade caindo no chão estão no arquivo de som.
 - Para tirar o sangue e o rasgo, mude `GORE = false` no Config. Ele ainda agarra e levanta, mas a pessoa só some (veja "Questionário de maturidade").
 
+### Primeira pessoa e som
+
+O jogo é **só em primeira pessoa**: a câmera são os seus olhos e não dá para afastar.
+
+- **Balanço da cabeça (head bob):** a visão sobe e desce a cada passo e balança de um pé para o outro. O passo que você ouve cai junto com o passo que você vê.
+- **Inclinação (sway):** a visão inclina quando você anda de lado e quando vira rápido, dá um tranco quando você cai de um pulo e, parado, sobe e desce com a respiração.
+- **Seu corpo:** olhando para baixo você vê o peito, os braços e as pernas do seu avatar.
+- **A cabeça dos outros** acompanha para onde eles estão olhando. As cópias também mexem a cabeça, então isso não entrega quem é cópia.
+- **Quem foi levado** assiste pelos olhos de quem ainda está vivo, olhando para onde a pessoa olha.
+
+O som também mudou:
+
+- **Paredes abafam o som.** Um barulho do outro lado de uma parede chega abafado. Uma janela abafa menos.
+- **Cada cômodo tem seu eco:** o banheiro ecoa, o corredor é comprido, a garagem é de pedra e lá fora é aberto.
+- **A casa faz barulho de noite:** a madeira estala, um cano bate, o vento empurra as janelas. A geladeira zumbe até a energia cair.
+- **O seu corpo:** você ouve os seus passos, a roupa roçando e, às vezes, o piso rangendo. A respiração é calma e fica ofegante quando a coisa aperta. O coração aparece quando dá medo de verdade, e com muito medo o mundo fica abafado e a visão treme.
+- O medo só reage ao que você pode saber: estar lá fora, olhar para o gigante, ser carregado, o escuro, a hora da noite e os sustos que você acabou de ver. Ele **nunca** reage a uma cópia que você ainda não descobriu.
+
 O jogo aparece em português ou em inglês, conforme o idioma do Roblox de cada jogador.
 
 ---
@@ -108,7 +126,7 @@ O jogo usa esses modelos automaticamente quando as APIs não estão liberadas. S
 
 ### 3. Som (um arquivo só)
 
-Todos os sons do jogo estão num único arquivo, **`sounds/skin_sounds.ogg`** (2 min 29 s). Se você já tinha enviado uma versão antiga, envie esta de novo e troque o ID: os dois sons do rasgo foram colocados no fim do arquivo.
+Todos os sons do jogo estão num único arquivo, **`sounds/skin_sounds.ogg`** (3 min 6 s). Se você já tinha enviado uma versão antiga, envie esta de novo e troque o ID: os sons do rasgo, da respiração, da roupa, do piso, da casa, da geladeira e do vento foram colocados no fim do arquivo.
 
 1. Envie esse arquivo pelo **Creator Hub → Development Items → Audio**, ou pelo **Asset Manager** do Studio.
 2. Copie o número do ID.
@@ -168,7 +186,8 @@ Tudo o que dá para ajustar está em **ReplicatedStorage → Shared → Config**
 - duração da noite (`NIGHT_LENGTH`) e número de noites;
 - quando as cópias chegam, quantas podem existir e quanto tempo esperam;
 - velocidade do gigante, e chance de cair a energia e a antena;
-- o rasgo com sangue quando alguém é levado (`GORE`).
+- o rasgo com sangue quando alguém é levado (`GORE`);
+- primeira pessoa: campo de visão (`FOV`, padrão 75), quanto a cabeça balança (`HEAD_BOB`: 1 normal, 0.5 metade, 0 parada) e se você vê o próprio corpo (`SHOW_BODY`).
 
 Os valores de cada lista são por noite (1 a 5).
 
@@ -186,7 +205,7 @@ O projeto usa **Rojo 7**: `default.project.json` monta o lugar a partir das past
 | Pasta | O que tem |
 |---|---|
 | `src/server` | lobby e fitas (`Lobby`), rodadas, cópias, agarrar e jogar pra fora, porta, gigante, energia e antena |
-| `src/client` | menu (`Menu`: o corredor; `MenuUi`: as telas), filtro VHS, HUD, TV, sustos (`Scares`; o rasgo visto pelos outros em `Gore`), lanterna, passos, espectador |
+| `src/client` | menu (`Menu`: o corredor; `MenuUi`: as telas), filtro VHS, HUD, TV, sustos (`Scares`; o rasgo visto pelos outros em `Gore`), primeira pessoa (`FirstPerson`), som com paredes e eco (`Sound`, `Ears`), lanterna, passos, espectador |
 | `src/first` | a tela de carregamento (fita "PLAY") |
 | `src/shared` | Config, textos em PT/EN, mapa dos sons e dados do Ocupante |
 | `assets` | o mapa (`Map.rbxm`), o corredor do menu (`Menu.rbxm`), a criatura de peças e os `.glb` |

@@ -16,6 +16,7 @@ local NAMES = {
 	"Debug", -- (command)
 	"Party", -- (action, a, b): create / join / leave / size / friends / start / kick
 	"ToLobby", -- (): back to the lobby
+	"Look", -- (pitch): where you are looking up/down (heads nod; spectators see it)
 }
 
 local Net = {}

@@ -399,6 +399,23 @@ function Rounds.init()
 	Net.get("ToLobby").OnServerEvent:Connect(function(p)
 		backToLobby({ p })
 	end)
+	-- where each player looks up or down: their head nods for everyone, and whoever watches
+	-- them after being taken sees through their eyes
+	local lastLook: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+	Net.get("Look").OnServerEvent:Connect(function(p, pitch)
+		if type(pitch) ~= "number" or pitch ~= pitch then
+			return
+		end
+		local now = os.clock()
+		if (lastLook[p] or 0) + 0.08 > now then
+			return
+		end
+		lastLook[p] = now
+		local c = p.Character
+		if c then
+			c:SetAttribute("Pitch", math.clamp(math.floor(pitch * 100 + 0.5) / 100, -1.4, 1.4))
+		end
+	end)
 	Net.get("Flashlight").OnServerEvent:Connect(function(p, on)
 		local c = p.Character
 		local head = c and c:FindFirstChild("Head")

@@ -11,8 +11,10 @@ local Menu = require(script.Parent.Menu)
 local Hud = require(script.Parent.Hud)
 local Tv = require(script.Parent.Tv)
 local Effects = require(script.Parent.Effects)
+local Ears = require(script.Parent.Ears)
 local Scares = require(script.Parent.Scares)
 local Controls = require(script.Parent.Controls)
+local FirstPerson = require(script.Parent.FirstPerson)
 
 local state = ReplicatedStorage:WaitForChild("SkinState") :: Folder
 while (state:GetAttribute("Mode") or "") == "" do
@@ -41,6 +43,16 @@ local GLITCH = {
 	scream = 0.4,
 }
 
+-- sounds that make your heart jump
+local STARTLE = {
+	power_down = 0.45,
+	glass = 0.5,
+	door_slam = 0.35,
+	scream = 0.5,
+	reveal = 0.5,
+	knock_wrong = 0.3,
+}
+
 local playing = false
 
 Net.get("Sfx").OnClientEvent:Connect(function(name, where, volume, pitch)
@@ -51,6 +63,10 @@ Net.get("Sfx").OnClientEvent:Connect(function(name, where, volume, pitch)
 	local g = GLITCH[name]
 	if g then
 		Vhs.glitch(g)
+	end
+	local s = STARTLE[name]
+	if s and playing then
+		Ears.spike(s)
 	end
 end)
 
@@ -74,11 +90,14 @@ local function startGame()
 	playing = true
 	Menu.close()
 	local map = Workspace:WaitForChild("Map") :: Model
+	Sound.setWorld(map)
 	Hud.init(state)
 	Tv.init(state, map)
 	Effects.init(state, map)
+	Ears.init(state, map)
 	Scares.init(state, map)
 	Controls.init(state)
+	FirstPerson.init()
 
 	Net.get("Broadcast").OnClientEvent:Connect(function(lines)
 		if type(lines) == "table" then

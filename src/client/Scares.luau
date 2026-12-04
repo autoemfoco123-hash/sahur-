@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Occupant = require(script.Parent.Occupant)
 local Gore = require(script.Parent.Gore)
+local Ears = require(script.Parent.Ears)
 local Sound = require(script.Parent.Sound)
 local Vhs = require(script.Parent.Vhs)
 local Effects = require(script.Parent.Effects)
@@ -73,6 +74,7 @@ function Scares.reveal(cf: CFrame)
 		local near = math.clamp(1 - d / 60, 0, 1)
 		Vhs.glitch(0.25 + near * 0.6)
 		Vhs.shake(near * 0.8)
+		Ears.spike(0.3 + near * 0.5)
 
 		local t0 = os.clock()
 		local stage = 0
@@ -178,6 +180,7 @@ function Scares.giant(index: number?)
 	if outside then
 		Vhs.shake(0.5)
 		Effects.flickerTorch(0.6)
+		Ears.spike(0.4)
 	end
 end
 
@@ -349,6 +352,7 @@ function Scares.taken(data: any)
 		Sound.play("scream", pos, 1, 0.82)
 		local near = math.clamp(1 - distanceTo(pos) / 70, 0, 1)
 		Vhs.glitch(0.3 + near * 0.6)
+		Ears.spike(0.45 + near * 0.45)
 		local char = data.char
 		local by = data.by
 		Gore.tear({
